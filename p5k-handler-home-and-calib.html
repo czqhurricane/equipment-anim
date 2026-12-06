@@ -1,0 +1,779 @@
+<!DOCTYPE html>
+<html lang="zh"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Precision 5000 机械手回零异常排故 & 完整校准指导</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font:14px/1.55 -apple-system,"PingFang SC",sans-serif;background:#f1f3f6;color:#1f2937}
+header{padding:10px 16px;background:#111827;color:#fff}header h1{margin:0;font-size:17px}header small{opacity:.7}
+.wrap{display:flex;flex-wrap:wrap;gap:12px;padding:12px;align-items:flex-start}
+.stage{flex:1 1 620px;background:#fff;border-radius:10px;box-shadow:0 1px 4px #0002;padding:6px;position:sticky;top:8px}
+.side{flex:0 0 400px;max-width:100%;display:flex;flex-direction:column;gap:10px}
+.card{background:#fff;border-radius:10px;box-shadow:0 1px 4px #0002;padding:12px}
+.tabs{display:flex;gap:4px;flex-wrap:wrap;padding:2px 4px 6px}.tabs span{padding:3px 10px;border-radius:14px;background:#e5e7eb;font-size:12px;cursor:pointer}.tabs span.on{background:#111827;color:#fff}
+.legend{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;padding:4px 8px}.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:4px;vertical-align:-2px}
+.phase{display:inline-block;font-size:11px;background:#e0e7ff;color:#3730a3;border-radius:4px;padding:0 6px;margin-right:6px}
+#ttl2{font-weight:700;font-size:15px}
+.sec{margin-top:8px;border-left:4px solid #cbd5e1;padding:2px 0 2px 8px}.sec b{display:block;font-size:12px;color:#475569}
+.sec.do{border-color:#2563eb}.sec.exp{border-color:#16a34a}.sec.meas{border-color:#dc2626;background:#fef2f2}.sec.cmd{border-color:#9333ea}.sec.why{border-color:#f59e0b}.sec.warn{border-color:#dc2626;background:#fee2e2;color:#7f1d1d;font-weight:600}
+.chip{display:inline-block;color:#fff;border-radius:10px;padding:0 8px;margin:2px 4px 2px 0;font-size:12px}
+code,.k{font-family:Menlo,monospace;background:#f3f4f6;border-radius:4px;padding:0 4px}.k{background:#ede9fe}
+table.m{border-collapse:collapse;width:100%;font-size:13px}table.m td{border:1px solid #fecaca;padding:2px 6px;vertical-align:top}table.m td:first-child{width:3.8em;color:#991b1b;font-weight:600;white-space:nowrap}
+.ctl{display:flex;gap:6px;flex-wrap:wrap}button{border:0;background:#2563eb;color:#fff;padding:6px 12px;border-radius:6px;font-size:13px;cursor:pointer}button.g{background:#6b7280}button.br{background:#b45309;display:block;margin:4px 0;text-align:left}
+.dots{display:flex;gap:4px;flex-wrap:wrap;margin-top:8px}.dots span{min-width:26px;height:22px;padding:0 4px;text-align:center;font-size:11px;line-height:22px;border-radius:5px;background:#e5e7eb;cursor:pointer}.dots span.on{background:#2563eb;color:#fff}
+svg text{font-family:inherit}.pulse{animation:p 1s infinite}@keyframes p{0%,100%{stroke-opacity:1;stroke-width:4}50%{stroke-opacity:.3;stroke-width:8}}
+.flow{stroke-dasharray:8 8;animation:fl 0.7s linear infinite}@keyframes fl{to{stroke-dashoffset:-16}}
+.src{font-size:11px;color:#6b7280;margin-top:8px}
+</style></head><body>
+<header><h1 id="ttl"></h1><small id="sub"></small></header>
+<div class="wrap"><div class="stage"><div class="tabs" id="tabs"></div>
+<svg id="svg" viewBox="0 0 900 600" width="100%"></svg>
+<div class="legend" id="legend"></div><div id="markList" style="padding:4px 8px"></div></div>
+<div class="side"><div class="card" id="panel"></div>
+<div class="card"><div class="ctl"><button id="prev" class="g">◀ 上一步</button><button id="play">▶ 自动播放</button><button id="next">下一步 ▶</button><button id="rst" class="g">重置</button></div><div class="dots" id="dots"></div></div></div></div>
+<script>
+// ===== 通用组件库（build.py 自动放在场景脚本之前）=====
+// 基础 SVG 元素：T 文字 / R 矩形 / CI 圆 / AR 箭头线；所有元素都可带 id，供 STEPS.where 圈选
+const T=(x,y,t,o={})=>`<text x="${x}" y="${y}" font-size="${o.s||14}" ${o.b?'font-weight="700"':''} fill="${o.f||'#111'}" text-anchor="${o.a||'start'}" ${o.id?`id="${o.id}"`:''}>${t}</text>`;
+const R=(x,y,w,h,o={})=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${o.r||6}" fill="${o.f||'#fff'}" stroke="${o.k||'#333'}" stroke-width="${o.w||2}" ${o.id?`id="${o.id}"`:''}/>`;
+const CI=(x,y,r,o={})=>`<circle cx="${x}" cy="${y}" r="${r}" fill="${o.f||'#fff'}" stroke="${o.k||'#222'}" stroke-width="2" ${o.id?`id="${o.id}"`:''}/>`;
+const AR=(x1,y1,x2,y2,o={})=>`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${o.k||'#444'}" stroke-width="3" ${o.id?`id="${o.id}"`:''} ${o.c?`class="${o.c}"`:''} marker-end="url(#ah)"/>`;
+const DEFS=`<defs><marker id="ah" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto"><path d="M0,0L8,4L0,8z" fill="#444"/></marker></defs>`;
+// ---- 通用器件（按需用，新设备直接组合）----
+// 拨码开关组：x,y 起点，n 个位，id 前缀 p → p1..pn；on 由 SC.render 里改 fill/位置
+const dip=(p,x,y,n,o={})=>R(x,y,n*22+16,60,{f:'#1f2937',k:'#111',id:p})+Array.from({length:n},(_,i)=>R(x+8+i*22,y+8,18,44,{f:'#e5e7eb',k:'#111',w:1,r:2,id:p+(i+1)})+T(x+17+i*22,y+75,i+1,{s:11,a:'middle'})).join('')+(o.label?T(x,y-6,o.label,{s:12,b:1}):'');
+// 电位器：圆 + 指针（SC.render 里按角度旋转 id=p+'Ptr'）
+const pot=(p,x,y,label)=>CI(x,y,18,{f:'#c4b5fd',id:p})+`<line id="${p}Ptr" x1="${x}" y1="${y}" x2="${x}" y2="${y-15}" stroke="#111" stroke-width="3" stroke-linecap="round"/>`+T(x,y+34,label,{s:11,a:'middle',b:1});
+// 测试点 / 针脚：小圆 + 标签
+const tp=(p,x,y,label)=>CI(x,y,7,{f:'#fca5a5',k:'#991b1b',id:p})+T(x+11,y+4,label,{s:11,b:1});
+// LED
+const led=(p,x,y,label)=>CI(x,y,8,{f:'#7f1d1d',id:p})+(label?T(x,y+22,label,{s:10,a:'middle'}):'');
+// 按键
+const key=(p,x,y,label,w=80)=>R(x,y,w,38,{f:'#e5e7eb',k:'#111',id:p})+T(x+w/2,y+25,label,{s:12,a:'middle',b:1});
+// 数码/液晶显示窗
+const lcd=(p,x,y,w,h,txt='')=>R(x,y,w,h,{f:'#0b1a0b',k:'#111',w:3,id:p})+T(x+14,y+h*0.68,txt,{s:Math.floor(h*0.45),f:'#4ade80',id:p+'T'});
+// 接插件：n 个针脚横排，id=p+序号
+const conn=(p,x,y,n,label)=>R(x,y,n*18+12,34,{f:'#374151',k:'#111',id:p})+Array.from({length:n},(_,i)=>CI(x+12+i*18,y+17,5,{f:'#fbbf24',k:'#111',id:p+(i+1)})).join('')+(label?T(x,y-6,label,{s:11,b:1}):'');
+// 继电器/阀（线圈+触点示意）
+const valve=(p,x,y,label)=>R(x,y,52,40,{f:'#bfdbfe',k:'#1e3a8a',id:p})+T(x+26,y+25,label||'V',{s:12,a:'middle',b:1});
+// 通用精密 DVM（红黑表笔孔 id=p+'JR'/p+'JB'，表笔线 p+'LeadR'/p+'LeadB'，读数 p+'DvmT'，档位 p+'DvmRT'）
+const dvm=(p,x,y)=>`${R(x,y,300,200,{f:'#374151',k:'#111',r:10})}${T(x+14,y+22,'精密 DVM 数字电压表',{b:1,f:'#fff'})}${R(x+16,y+34,268,58,{f:'#d9f99d',k:'#111'})}${T(x+270,y+80,'----',{s:36,a:'end',id:p+'DvmT'})}${R(x+16,y+104,150,30,{f:'#4b5563',k:'#fff',id:p+'DvmR'})}${T(x+91,y+124,'档位：—',{f:'#fff',a:'middle',s:12,id:p+'DvmRT'})}${CI(x+80,y+170,11,{f:'#dc2626',k:'#fff',id:p+'JR'})}${T(x+96,y+175,'+ 红',{f:'#fff',s:12})}${CI(x+190,y+170,11,{f:'#111',k:'#fff',id:p+'JB'})}${T(x+206,y+175,'− 黑',{f:'#fff',s:12})}<path id="${p}LeadR" d="" stroke="#dc2626" stroke-width="4" fill="none" opacity="0"/><path id="${p}LeadB" d="" stroke="#111" stroke-width="4" fill="none" opacity="0"/>`;
+
+// Precision 5000 (P5K) Mark II 机械手回零卡死排故 + 完整机械手校准动画
+// 依据：P5K 平台功能说明培训手册、操作与编程培训手册、Advanced Calibrations Training Manual、1992 日语版系统/板级原理图
+const META={
+  title:"Precision 5000 机械手回零异常排故 & 完整校准指导",
+  sub:"✋ 每步标出：看哪屏、查哪个传感器/开关、校准盒怎么拨、对齐工装插哪孔，以及判据与分支"
+};
+
+// ===== 场景 1：Handler Manual Control Screen（还原用户实拍屏） =====
+const manualSvg=DEFS
+ +R(14,12,872,574,{f:'#0b1224',k:'#334155',w:3,r:10})
+ +T(30,36,'5-Dec-2026',{s:13,f:'#93c5fd'})
+ +T(450,36,'Applied Materials Precision 5000-4528',{s:15,b:1,f:'#a5b4fc',a:'middle'})
+ +T(868,36,'22:27:51',{s:13,f:'#93c5fd',a:'end'})
+ // 顶部标签栏
+ +R(26,48,88,26,{f:'#dc2626',k:'#fca5a5',w:1.5,r:3,id:'mnSysTab'})+T(70,66,'System',{s:13,b:1,f:'#fff',a:'middle'})
+ +R(120,48,82,26,{f:'#16a34a',k:'#86efac',w:1.5,r:3,id:'mnWafTab'})+T(161,66,'Wafer',{s:13,b:1,f:'#fff',a:'middle'})
+ +R(208,48,96,26,{f:'#1e3a8a',k:'#60a5fa',w:1,r:3})+T(256,66,'Chamber A',{s:12,f:'#bfdbfe',a:'middle'})
+ +R(310,48,96,26,{f:'#1e3a8a',k:'#60a5fa',w:1,r:3})+T(358,66,'Chamber B',{s:12,f:'#bfdbfe',a:'middle'})
+ +R(412,48,96,26,{f:'#1e3a8a',k:'#60a5fa',w:1,r:3})+T(460,66,'Chamber C',{s:12,f:'#bfdbfe',a:'middle'})
+ +R(514,48,88,26,{f:'#0369a1',k:'#7dd3fc',w:1,r:3})+T(558,66,'Control',{s:12,f:'#e0f2fe',a:'middle'})
+ +R(608,48,88,26,{f:'#0369a1',k:'#7dd3fc',w:1,r:3})+T(652,66,'Program',{s:12,f:'#e0f2fe',a:'middle'})
+ +R(702,48,88,26,{f:'#0369a1',k:'#7dd3fc',w:1,r:3,id:'mnSrvTab'})+T(746,66,'Service',{s:12,f:'#e0f2fe',a:'middle'})
+ +T(450,98,'Handler manual control screen',{s:15,b:1,f:'#e2e8f0',a:'middle'})
+ +R(28,82,140,24,{f:'#0284c7',k:'#7dd3fc',w:1,r:3})+T(98,99,'Monitor Wafers',{s:12,f:'#fff',a:'middle'})
+ +R(722,82,150,24,{f:'#0284c7',k:'#7dd3fc',w:1,r:3,id:'mnCtrlBtn'})+T(797,99,'Control Handler',{s:12,f:'#fff',a:'middle'})
+ // Robot Extension 区块
+ +R(26,118,305,126,{f:'#111c36',k:'#38bdf8',w:1.5,r:6,id:'mnExtBox'})
+ +T(178,138,'Robot Extension',{s:14,b:1,f:'#f8fafc',a:'middle'})
+ +T(42,160,'At step',{s:13,f:'#cbd5e1'})+T(135,160,'410',{s:14,b:1,f:'#fbbf24',id:'mnExtStep'})
+ +T(42,181,'At :',{s:13,f:'#cbd5e1'})+T(82,181,'Elevator Vacuum Pickup',{s:13,f:'#f8fafc',id:'mnExtAt'})
+ +R(36,190,136,24,{f:'#3b0764',k:'#f43f5e',w:1.5,r:4,id:'mnExtHome'})
+ +T(42,206,'Home sense ON',{s:12,b:1,f:'#fda4af',id:'mnExtHomeT'})
+ +T(180,206,'Comb sense ON',{s:12,f:'#93c5fd',id:'mnExtCombT'})
+ +T(42,232,'Do :',{s:13,f:'#cbd5e1'})+T(82,232,'To Home',{s:13,b:1,f:'#38bdf8',id:'mnExtDo'})
+ // 中央 Cap & Vacuum 区块
+ +R(344,118,212,172,{f:'#111c36',k:'#f59e0b',w:1.5,r:6,id:'mnCapVacBox'})
+ +T(362,140,'Invert :',{s:13,f:'#cbd5e1'})+T(460,140,'ON',{s:13,b:1,f:'#38bdf8'})
+ +R(356,148,188,52,{f:'#1e1b4b',k:'#fbbf24',w:1.5,r:4,id:'mnCapBox'})
+ +T(368,169,'Cap A :',{s:13,f:'#e2e8f0'})+T(468,169,'6.8 V',{s:14,b:1,f:'#fbbf24',id:'mnCapA'})
+ +T(368,191,'Cap B :',{s:13,f:'#e2e8f0'})+T(468,191,'7.3 V',{s:14,b:1,f:'#f87171',id:'mnCapB'})
+ +T(450,222,'Vacuum',{s:14,b:1,f:'#f8fafc',a:'middle'})
+ +R(356,230,188,50,{f:'#064e3b',k:'#34d399',w:1.5,r:4,id:'mnVacBox'})
+ +T(372,250,'Out   :',{s:13,f:'#d1fae5'})+T(450,250,'ON',{s:13,b:1,f:'#38bdf8',id:'mnVacOut'})
+ +T(372,271,'Sense :',{s:13,f:'#d1fae5'})+T(450,271,'ON',{s:13,b:1,f:'#4ade80',id:'mnVacSense'})
+ // Robot Rotation 区块
+ +R(569,118,305,126,{f:'#111c36',k:'#38bdf8',w:1.5,r:6,id:'mnRotBox'})
+ +T(721,138,'Robot Rotation',{s:14,b:1,f:'#f8fafc',a:'middle'})
+ +T(585,160,'At step',{s:13,f:'#cbd5e1'})+T(678,160,'-5',{s:14,b:1,f:'#fbbf24',id:'mnRotStep'})
+ +T(585,181,'At :',{s:13,f:'#cbd5e1'})+T(625,181,'Elevator Vacuum Pickup',{s:13,f:'#f8fafc',id:'mnRotAt'})
+ +T(585,206,'Home sense OFF',{s:12,f:'#93c5fd',id:'mnRotHomeT'})
+ +T(720,206,'Comb sense ON',{s:12,f:'#93c5fd',id:'mnRotCombT'})
+ +T(585,232,'Do :',{s:13,f:'#cbd5e1'})+T(625,232,'To Home',{s:13,b:1,f:'#38bdf8',id:'mnRotDo'})
+ // Storage Elevator 区块
+ +R(26,262,305,148,{f:'#111c36',k:'#64748b',w:1.5,r:6,id:'mnStorBox'})
+ +T(178,284,'Storage Elevator',{s:14,b:1,f:'#f8fafc',a:'middle'})
+ +T(42,308,'At step',{s:13,f:'#cbd5e1'})+T(135,308,'1572',{s:14,b:1,f:'#e2e8f0',id:'mnStorStep'})
+ +T(42,330,'At :',{s:13,f:'#cbd5e1'})+T(82,330,'Slot Pass Through',{s:13,f:'#f8fafc',id:'mnStorAt'})
+ +T(42,353,'Home sense OFF  Comb sense ON',{s:12,f:'#93c5fd',id:'mnStorSense'})
+ +T(42,375,'Do :',{s:13,f:'#cbd5e1'})+T(82,375,'(IDLE)',{s:13,f:'#38bdf8',id:'mnStorDo'})
+ +T(42,398,'Req slot # 0. Is at slot # 6',{s:12,f:'#e2e8f0',id:'mnStorSlot'})
+ // Cassette Locks & A/B
+ +R(344,302,212,130,{f:'#111c36',k:'#64748b',w:1.5,r:6})
+ +T(450,322,'Cassette locks',{s:13,b:1,f:'#f8fafc',a:'middle'})
+ +T(362,344,'A: Out: ON  Sense: ON',{s:12,f:'#93c5fd'})
+ +T(362,365,'B: Out: ON  Sense: ON',{s:12,f:'#93c5fd'})
+ +T(450,392,'Cassette A/B',{s:13,b:1,f:'#f8fafc',a:'middle'})
+ +T(362,414,'Out: TO A   Sense: A',{s:12,f:'#38bdf8'})
+ // Cassette Elevator 区块
+ +R(569,262,305,148,{f:'#111c36',k:'#f43f5e',w:1.5,r:6,id:'mnCassBox'})
+ +T(721,284,'Cassette Elevator',{s:14,b:1,f:'#f8fafc',a:'middle'})
+ +T(585,308,'At step',{s:13,f:'#cbd5e1'})+T(678,308,'12296',{s:14,b:1,f:'#fbbf24',id:'mnCassStep'})
+ +T(585,330,'At :',{s:13,f:'#cbd5e1'})+T(625,330,'Moving',{s:13,b:1,f:'#f87171',id:'mnCassAt'})
+ +T(585,353,'Home: OFF  Comb A: OFF B: ON',{s:12,f:'#fda4af',id:'mnCassSense'})
+ +T(585,375,'Do :',{s:13,f:'#cbd5e1'})+T(625,375,'To Home',{s:13,b:1,f:'#38bdf8',id:'mnCassDo'})
+ +T(585,398,'Req slot # 0. Is at slot # 25',{s:12,f:'#e2e8f0',id:'mnCassSlot'})
+ // 底部 Slit Valves & Calib 按钮
+ +R(26,446,605,122,{f:'#111c36',k:'#475569',w:1.5,r:6,id:'mnSlitBox'})
+ +T(40,468,'I/O Wafer Sensor :',{s:13,f:'#cbd5e1'})+T(192,468,'Enabled',{s:13,b:1,f:'#f87171',id:'mnIoSens'})
+ +T(40,494,'Slit Valves     I/O      A       B       C       D     Door',{s:12,b:1,f:'#e2e8f0'})
+ +T(40,516,'Output :      OPEN   CLOSED  CLOSED  CLOSED  CLOSED  CLOSED',{s:12,f:'#38bdf8'})
+ +T(40,538,'Sensor :       OP      CL      CL      CL              CL',{s:12,f:'#4ade80',id:'mnIoStat'})
+ +T(40,558,'Hand-off :           RELEASE RELEASE RELEASE UNKNOWN',{s:11,f:'#93c5fd'})
+ +R(646,446,228,122,{f:'#0284c7',k:'#7dd3fc',w:1.5,r:6,id:'mnCalBtns'})
+ +T(658,472,'Sequencer: Not Prog',{s:12,f:'#0f172a',b:1})
+ +T(658,498,'Show Robot Calib',{s:13,f:'#0f172a',b:1,id:'mnShowRob'})
+ +T(658,524,'Show Elevator Calib',{s:13,f:'#0f172a',b:1})
+ +T(658,550,'Cancel Calibrations',{s:13,f:'#0f172a',b:1});
+
+// ===== 场景 2：System Control 报警恢复 + Handler Maintenance Control 屏 =====
+const maintSvg=DEFS
+ +R(14,12,872,574,{f:'#0b1224',k:'#334155',w:3,r:10})
+ +T(450,38,'Handler Maintenance Control & System Control 报警恢复',{s:15,b:1,f:'#a5b4fc',a:'middle'})
+ // 左侧：System Control 报警恢复区
+ +R(28,58,390,506,{f:'#111c36',k:'#ef4444',w:2,r:8,id:'mtSysPanel'})
+ +T(223,84,'System Control Screen（点红标 System 进入）',{s:13,b:1,f:'#fca5a5',a:'middle'})
+ +R(44,100,358,72,{f:'#450a0a',k:'#f87171',w:2,r:6,id:'mtAlarmLine'})
+ +T(56,124,'⚠ 报警行（在此读出真实报错原话）：',{s:12,b:1,f:'#fecaca'})
+ +T(56,150,'例：Failed to home ROBOT EXTENSION axis.',{s:13,b:1,f:'#fde047',id:'mtAlarmTxt'})
+ +T(46,198,'错误恢复选项（Error Recovery Options）：',{s:12,b:1,f:'#e2e8f0'})
+ +R(46,212,166,42,{f:'#1e3a8a',k:'#60a5fa',r:6,id:'mtBtnUndo'})+T(129,238,'UNDO（退回原位）',{s:12,b:1,f:'#fff',a:'middle'})
+ +R(226,212,176,42,{f:'#1e3a8a',k:'#60a5fa',r:6,id:'mtBtnRetry'})+T(314,238,'RETRY（重试）',{s:12,b:1,f:'#fff',a:'middle'})
+ +R(46,264,166,42,{f:'#7c2d12',k:'#fb923c',r:6,id:'mtBtnAbort'})+T(129,290,'Abort（中止当前动作）',{s:12,b:1,f:'#fff',a:'middle'})
+ +R(226,264,176,42,{f:'#374151',k:'#9ca3af',r:6})+T(314,290,'IGNORE（慎用）',{s:12,f:'#e5e7eb',a:'middle'})
+ // 下方：Service -> System Configuration (I/O Wafer Sensor 开关)
+ +R(44,332,358,214,{f:'#0f172a',k:'#38bdf8',w:1.5,r:6,id:'mtCfgBox'})
+ +T(223,356,'Service → System Configuration（校准前/后切换）',{s:12,b:1,f:'#7dd3fc',a:'middle'})
+ +T(60,388,'Page 2  →  I/O Wafer Sensor:',{s:13,f:'#cbd5e1'})
+ +R(266,368,120,30,{f:'#166534',k:'#4ade80',r:5,id:'mtIoToggle'})
+ +T(326,388,'Enabled',{s:13,b:1,f:'#fff',a:'middle',id:'mtIoToggleT'})
+ +T(60,432,'Service → System Constants:',{s:13,f:'#cbd5e1'})
+ +R(60,444,326,38,{f:'#1e293b',k:'#a78bfa',r:5,id:'mtConst1776'})
+ +T(72,468,'Constant 1776 (Cap-sensor Threshold) = 78%',{s:12,b:1,f:'#ddd6fe'})
+ +T(60,506,'Wafer → Calibrate Handler:',{s:13,f:'#cbd5e1'})
+ +R(60,514,326,26,{f:'#0369a1',k:'#7dd3fc',r:5,id:'mtCalEntry'})
+ +T(223,532,'Section 1~7 → 选 Option 1（严禁选旧版 Sec 8）',{s:12,b:1,f:'#fff',a:'middle'})
+ // 右侧：Handler Maintenance Control 屏（还原图 1）
+ +R(434,58,438,506,{f:'#111c36',k:'#38bdf8',w:2,r:8})
+ +T(653,84,'Handler Maintenance Control Screen',{s:13,b:1,f:'#e2e8f0',a:'middle'})
+ +R(452,102,192,34,{f:'#0284c7',k:'#7dd3fc',r:5,id:'mtHomeAll'})+T(548,124,'Home all robot axes',{s:12,b:1,f:'#fff',a:'middle'})
+ +R(658,102,198,34,{f:'#0284c7',k:'#7dd3fc',r:5,id:'mtRetAll'})+T(757,124,'Return all wafers to cassette',{s:11,b:1,f:'#fff',a:'middle'})
+ +R(452,148,404,34,{f:'#1e293b',k:'#64748b',r:5,id:'mtMoveWaf'})+T(654,170,'Move wafer: Elevator Slot 7 → Cassette A Slot 25',{s:12,f:'#93c5fd',a:'middle'})
+ +R(658,196,198,38,{f:'#1e3a8a',k:'#fbbf24',w:2,r:5,id:'mtVacMode'})
+ +T(757,219,'Vacuum Operation',{s:12,b:1,f:'#fde047',a:'middle',id:'mtVacModeT'})
+ +T(454,212,'Cassette A: Present Clamped',{s:12,f:'#cbd5e1'})
+ +T(454,232,'Cassette B: Present Clamped',{s:12,f:'#cbd5e1'})
+ +T(454,260,'Chamber vacuum: A:Vac  B:Vac  C:Vac',{s:12,f:'#93c5fd'})
+ // Load Chamber Vacuum 框
+ +R(452,278,246,160,{f:'#0f172a',k:'#94a3b8',w:1.5,r:6,id:'mtLoadCh'})
+ +T(464,300,'Load Chamber Vacuum',{s:12,b:1,f:'#e2e8f0'})
+ +R(588,314,98,108,{f:'#1e293b',k:'#cbd5e1',r:4})
+ +T(637,336,'Load',{s:12,f:'#fff',a:'middle'})+T(637,352,'Chamber',{s:12,f:'#fff',a:'middle'})
+ +T(637,378,'**** mT',{s:12,f:'#fbbf24',a:'middle'})+T(637,406,'At Atm.',{s:13,b:1,f:'#4ade80',a:'middle'})
+ +R(464,368,60,54,{f:'#1e293b',k:'#94a3b8',r:4})+T(494,390,'Pump',{s:11,f:'#fff',a:'middle'})+T(494,408,'ON',{s:12,b:1,f:'#4ade80',a:'middle'})
+ +AR(524,395,584,395,{k:'#94a3b8'})
+ +R(710,308,148,32,{f:'#0284c7',k:'#7dd3fc',r:5,id:'mtAbortLoad'})+T(784,329,'Abort loader op',{s:11,b:1,f:'#fff',a:'middle'})
+ +R(710,350,148,32,{f:'#0284c7',k:'#7dd3fc',r:5})+T(784,371,'Abort Auto Seq',{s:11,b:1,f:'#fff',a:'middle'})
+ +R(452,462,404,84,{f:'#1e293b',k:'#475569',r:6})
+ +T(466,486,'安全提示：',{s:12,b:1,f:'#fca5a5'})
+ +T(466,506,'• 叶片带片时严禁直接点 Home all robot axes',{s:12,f:'#e2e8f0'})
+ +T(466,528,'• 校准完必须恢复 Vacuum Operation 与 I/O Sensor Enabled',{s:12,f:'#e2e8f0'});
+
+// ===== 场景 3：Loadlock 腔与机械手俯视图（可动画演示伸出/旋转/吸片/I/O 挡光） =====
+const loadlockSvg=DEFS
+ +T(450,28,'Loadlock 腔体与机械手俯视/传片路径示意图（依据 平台功能说明 Fig 4-9 ~ 4-11）',{s:14,b:1,a:'middle'})
+ // Loadlock 六边形/矩形腔体
+ +R(190,60,520,380,{f:'#f8fafc',k:'#334155',w:3,r:18})
+ +T(210,84,'Loadlock Chamber（当前 At Atm.）',{s:12,b:1,f:'#475569'})
+ // 工艺腔 A/B/C
+ +R(220,36,110,32,{f:'#dbeafe',k:'#1d4ed8',r:5})+T(275,57,'Chamber A (CL)',{s:11,b:1,f:'#1e3a8a',a:'middle'})
+ +R(570,36,110,32,{f:'#dbeafe',k:'#1d4ed8',r:5})+T(625,57,'Chamber B (CL)',{s:11,b:1,f:'#1e3a8a',a:'middle'})
+ +R(704,190,110,56,{f:'#dbeafe',k:'#1d4ed8',r:5})+T(759,222,'Chamber C (CL)',{s:11,b:1,f:'#1e3a8a',a:'middle'})
+ // Storage Elevator（上方偏下，位于 Loadlock 与 I/O 之间）
+ +R(370,310,160,96,{f:'#e0f2fe',k:'#0284c7',w:2,r:6,id:'llStor'})
+ +T(450,332,'Storage Elevator',{s:12,b:1,f:'#0369a1',a:'middle'})
+ +T(450,350,'Slot #6 (Pass Through)',{s:11,f:'#0c4a6e',a:'middle',id:'llStorT'})
+ // I/O Slit Valve & I/O Wafer Sensor & Centerfinder
+ +R(350,432,200,26,{f:'#dcfce7',k:'#16a34a',w:2,r:4,id:'llIoValve'})
+ +T(450,450,'I/O Slit Valve : OPEN (OP)',{s:11,b:1,f:'#166534',a:'middle'})
+ +`<line id="llIoBeam" x1="340" y1="468" x2="560" y2="468" stroke="#ef4444" stroke-width="3" stroke-dasharray="6 4"/>`
+ +R(310,458,30,20,{f:'#fee2e2',k:'#dc2626',r:3,id:'llIoSens'})+T(325,472,'TX',{s:10,b:1,f:'#991b1b',a:'middle'})
+ +R(560,458,30,20,{f:'#fee2e2',k:'#dc2626',r:3})+T(575,472,'RX',{s:10,b:1,f:'#991b1b',a:'middle'})
+ +T(670,473,'I/O Wafer Sensor 光束',{s:11,b:1,f:'#dc2626',a:'middle'})
+ // Cassette A / B Indexer
+ +R(260,492,160,84,{f:'#fef3c7',k:'#d97706',w:2,r:6,id:'llCassA'})
+ +T(340,516,'Cassette A（当前在位）',{s:12,b:1,f:'#92400e',a:'middle'})
+ +T(340,536,'Slot #25 · step 12296',{s:11,f:'#b45309',a:'middle',id:'llCassAT'})
+ +T(340,556,'At: Moving (卡住)',{s:11,b:1,f:'#dc2626',a:'middle',id:'llCassSt'})
+ +R(480,492,160,84,{f:'#f3f4f6',k:'#9ca3af',w:1.5,r:6})
+ +T(560,524,'Cassette B（Clamped）',{s:12,f:'#4b5563',a:'middle'})
+ // 机械手动态组（中心 450, 200）
+ +CI(450,200,34,{f:'#cbd5e1',k:'#334155',id:'llRobBase'})
+ +T(450,204,'Robot',{s:11,b:1,a:'middle'})
+ +`<g id="llArmGrp" transform="translate(450,200) rotate(0)">`
+ +`<line id="llUpperArm" x1="0" y1="0" x2="-35" y2="55" stroke="#475569" stroke-width="10" stroke-linecap="round"/>`
+ +`<line id="llLowerArm" x1="-35" y1="55" x2="0" y2="115" stroke="#64748b" stroke-width="8" stroke-linecap="round"/>`
+ +`<g id="llBladeGrp" transform="translate(0,115)">`
+ +R(-28,-12,56,76,{f:'#94a3b8',k:'#1e293b',w:2,r:4,id:'llBlade'})
+ +CI(0,36,12,{f:'#38bdf8',k:'#0369a1',id:'llChuck'})
+ +CI(-16,12,5,{f:'#fbbf24',k:'#b45309',id:'llCapA'})
+ +CI(16,12,5,{f:'#fbbf24',k:'#b45309',id:'llCapB'})
+ +`<circle id="llWafer" cx="0" cy="36" r="34" fill="#60a5fa" fill-opacity="0.55" stroke="#1d4ed8" stroke-width="2.5"/>`
+ +T(0,40,'Wafer',{s:11,b:1,f:'#1e3a8a',a:'middle',id:'llWaferT'})
+ +`</g></g>`
+ // 图例说明框
+ +R(20,100,156,170,{f:'#fff',k:'#cbd5e1',r:6})
+ +T(32,122,'当前叶片状态',{s:12,b:1,f:'#0f172a'})
+ +T(32,144,'• 蓝圈：真空吸盘',{s:11,f:'#0369a1'})
+ +T(32,164,'• 黄点：Cap A / B',{s:11,f:'#b45309'})
+ +T(32,184,'• 灰片：当前晶圆',{s:11,f:'#1d4ed8'})
+ +T(32,208,'步数：Ext 410',{s:11,b:1,f:'#dc2626',id:'llInfo1'})
+ +T(32,228,'Vacuum：ON',{s:11,b:1,f:'#16a34a',id:'llInfo2'})
+ +T(32,248,'Cap: 6.8 / 7.3V',{s:11,b:1,f:'#b45309',id:'llInfo3'});
+
+// ===== 场景 4：机械手底部驱动、Home/Comb 光耦 & 机柜 CB1 / Buffer I/O / P2 / 真空开关 =====
+const driveSvg=DEFS
+ +T(450,26,'机械手底部驱动机构 & 机柜关键点位（依据 平台功能说明 Fig 4-10 & 高级校准 Fig 3-4/3-8/3-12/3-13）',{s:13,b:1,a:'middle'})
+ // 左上：底部绕线轮 + 光耦 + 电机
+ +R(20,44,430,276,{f:'#f8fafc',k:'#334155',w:2,r:8})
+ +T(36,68,'Loadlock 下方：机械手驱动与 Home / Comb 光耦',{s:13,b:1,f:'#0f172a'})
+ +CI(130,150,48,{f:'#e2e8f0',k:'#334155',id:'drExtPulley'})
+ +T(130,146,'Extension',{s:11,b:1,a:'middle'})+T(130,162,'Winder Pulley',{s:10,a:'middle'})
+ +`<line id="drExtPtr" x1="130" y1="150" x2="130" y2="108" stroke="#dc2626" stroke-width="3"/>`
+ +R(66,220,128,34,{f:'#fee2e2',k:'#dc2626',r:5,id:'drExtOpto'})
+ +T(130,242,'Ext Home/Comb 光耦',{s:11,b:1,f:'#991b1b',a:'middle'})
+ +T(130,272,'Vol 1 Sh.2 DI2 / Vol 2 Fig 7-25',{s:10,f:'#64748b',a:'middle'})
+ +CI(320,150,48,{f:'#e2e8f0',k:'#334155',id:'drRotPulley'})
+ +T(320,146,'Rotation',{s:11,b:1,a:'middle'})+T(320,162,'Winder Pulley',{s:10,a:'middle'})
+ +`<line id="drRotPtr" x1="320" y1="150" x2="320" y2="108" stroke="#2563eb" stroke-width="3"/>`
+ +R(256,220,128,34,{f:'#dbeafe',k:'#2563eb',r:5,id:'drRotOpto'})
+ +T(320,242,'Rot Home/Comb 光耦',{s:11,b:1,f:'#1e3a8a',a:'middle'})
+ +T(320,272,'DI3-13 / DI2-3',{s:10,f:'#64748b',a:'middle'})
+ +T(225,304,'⚠ 拉出 CB1 后可手盘大绕线轮使机械手回缩/正对 Elevator',{s:11,b:1,f:'#b45309',a:'middle'})
+ // 左下：叶片真空开关 LCD & Cassette Indexer 皮带/光耦
+ +R(20,334,430,244,{f:'#f8fafc',k:'#334155',w:2,r:8})
+ +T(36,358,'Loadlock 真空歧管：Blade Vacuum Switch（3.1.2）',{s:12,b:1,f:'#0f172a'})
+ +lcd('drVacLcd',36,372,150,52,'0')
+ +led('drVacLed',216,396,'动作灯(160T)')
+ +key('drVacZero',274,378,'Zero调零',90)
+ +T(36,446,'大气压下应读 0；有片吸住约 160 Torr 亮灯（DI4-4）',{s:11,f:'#475569'})
+ +R(36,464,398,98,{f:'#fffbeb',k:'#d97706',r:6,id:'drCassBelt'})
+ +T(50,486,'Cassette Indexer 升降梯（DI3-1/3/6）：',{s:12,b:1,f:'#92400e'})
+ +T(50,508,'• 检查驱动皮带张力/打滑、滚珠丝杠卡阻',{s:11,f:'#78350f'})
+ +T(50,528,'• 检查 Home 光耦与 Comb A/B 光耦（当前 A:OFF B:ON）',{s:11,f:'#78350f'})
+ +T(50,548,'• 检查 I/O Wafer Sensor 是否挡光（会锁死 Indexer）',{s:11,f:'#b91c1c'})
+ // 右上：DC Power Supply Box 48V CB1 + 后部 P2 接口
+ +R(468,44,412,240,{f:'#f8fafc',k:'#334155',w:2,r:8})
+ +T(484,68,'机柜电源 & 机台后部 RS-232 面板',{s:13,b:1,f:'#0f172a'})
+ +R(488,88,166,112,{f:'#1f2937',k:'#111',r:6,id:'drCb1Box'})
+ +T(571,110,'DC Power Supply',{s:11,b:1,f:'#e5e7eb',a:'middle'})
+ +R(536,124,70,40,{f:'#dc2626',k:'#fff',w:2,r:5,id:'drCb1'})
+ +T(571,149,'CB1 ON',{s:12,b:1,f:'#fff',a:'middle',id:'drCb1T'})
+ +T(571,186,'48V 步进电源断路器',{s:10,f:'#fca5a5',a:'middle'})
+ +R(680,88,182,112,{f:'#e2e8f0',k:'#334155',r:6,id:'drP2Box'})
+ +T(771,110,'后部 RS-232 面板',{s:11,b:1,f:'#0f172a',a:'middle'})
+ +conn('drP2',706,132,6,'External Jack (P2)')
+ +T(771,188,'插校准盒（拔 Endpoint）',{s:10,b:1,f:'#1d4ed8',a:'middle'})
+ +T(674,228,'校准盒料号：0010-09088',{s:12,b:1,f:'#334155',a:'middle'})
+ +T(674,250,'零位对齐工装：0270-70008 (4~6") / 0270-09028 (8")',{s:11,f:'#475569',a:'middle'})
+ // 右下：Buffer I/O Board 前面板（Cap A / B offset 电位器）
+ +R(468,300,412,278,{f:'#ecfdf5',k:'#065f46',w:2,r:8})
+ +T(484,324,'Buffer I/O 板前面板（电容传感器偏置调整 3.1.4）',{s:12,b:1,f:'#065f46'})
+ +pot('drPotA',550,390,'A offset')
+ +pot('drPotB',660,390,'B offset')
+ +pot('drPotTh',780,390,'THRESHOLD(禁动!)')
+ +R(488,450,372,112,{f:'#fff',k:'#10b981',r:6})
+ +T(500,472,'Cap A / B 标准判据（AI1-47 / AI1-46）：',{s:12,b:1,f:'#065f46'})
+ +T(500,494,'• 无片：3.0 V ~ 4.0 V（取片后降幅 ≥ 2.0 V）',{s:11,f:'#1f2937'})
+ +T(500,514,'• 真空吸片：4" = 4.75±0.5V | 5"/6" = 5.75±0.5V | 8" = 6.75±0.5V',{s:11,b:1,f:'#b45309'})
+ +T(500,534,'• 软件先设 System Constant 1776 = 78%，严禁动 THRESHOLD',{s:11,b:1,f:'#dc2626'})
+ +T(500,554,'• 可在 Big I/O 屏看 AI 46 / AI 47 获得更精确读数',{s:10,f:'#475569'});
+
+// ===== 场景 5：Wafer Handler Calibration Box & 零位对齐工装实操 =====
+const calboxSvg=DEFS
+ +T(450,26,'机械手校准盒（0010-09088）& 零位对齐工装（Zero Alignment Tool）实操',{s:14,b:1,a:'middle'})
+ // 左侧：Calibration Box
+ +R(24,48,290,520,{f:'#1e293b',k:'#0f172a',w:3,r:12,id:'cbBox'})
+ +T(169,78,'Wafer Handler Calibration Box',{s:13,b:1,f:'#f8fafc',a:'middle'})
+ +T(169,98,'接后部 RS-232 面板 P2',{s:11,f:'#94a3b8',a:'middle'})
+ // 旋钮（1-5 档）
+ +CI(169,200,58,{f:'#334155',k:'#94a3b8',id:'cbRotary'})
+ +`<line id="cbRotPtr" x1="169" y1="200" x2="169" y2="152" stroke="#fbbf24" stroke-width="5" stroke-linecap="round"/>`
+ +T(169,132,'1: Ext / 2: Rot / 3: Elev',{s:11,b:1,f:'#fde047',a:'middle'})
+ +T(169,276,'Pos 4 = 选步长增量',{s:12,b:1,f:'#38bdf8',a:'middle'})
+ +lcd('cbStepLcd',56,294,226,48,'Step Inc: 16')
+ // A / B 拨动开关
+ +R(74,368,190,88,{f:'#0f172a',k:'#64748b',r:8,id:'cbToggle'})
+ +T(110,392,'A (+)',{s:13,b:1,f:'#4ade80',a:'middle'})
+ +T(228,392,'B (−)',{s:13,b:1,f:'#f87171',a:'middle'})
+ +`<line id="cbTogPtr" x1="169" y1="436" x2="169" y2="394" stroke="#e2e8f0" stroke-width="7" stroke-linecap="round"/>`
+ +T(169,486,'步长可选：1, 2, 4, 8, 16, 32, 64',{s:11,f:'#cbd5e1',a:'middle'})
+ +T(169,510,'粗调先用 16/32，精调换 1/2/4 步',{s:11,f:'#93c5fd',a:'middle'})
+ +T(169,540,'⚠ 每次点 Continue 回零前必须拔掉工装！',{s:11,b:1,f:'#fca5a5',a:'middle'})
+ // 右侧：三大零位对准特写（按步骤动态高亮/动画）
+ // 5A: Extension Zero（双短销）
+ +R(336,48,540,164,{f:'#f8fafc',k:'#2563eb',w:2,r:8,id:'cbExtZone'})
+ +T(352,70,'① Section 1a：Robot Extension Zero（3.2.1）— 双短销对位',{s:12,b:1,f:'#1e3a8a'})
+ +R(380,98,170,22,{f:'#94a3b8',k:'#334155',r:4})+T(465,113,'Lower Left Arm',{s:10,b:1,a:'middle'})
+ +R(560,98,140,22,{f:'#cbd5e1',k:'#334155',r:4})+T(630,113,'Right Elbow Shaft',{s:10,b:1,a:'middle'})
+ +CI(480,109,6,{f:'#fff',k:'#dc2626',id:'cbHole1'})
+ +CI(610,109,6,{f:'#fff',k:'#dc2626',id:'cbHole2'})
+ +`<g id="cbExtTool" transform="translate(0,-20)">`
+ +R(468,80,156,16,{f:'#f59e0b',k:'#92400e',r:3})
+ +`<line x1="480" y1="96" x2="480" y2="112" stroke="#b45309" stroke-width="5"/>`
+ +`<line x1="610" y1="96" x2="610" y2="112" stroke="#b45309" stroke-width="5"/>`
+ +T(546,92,'Zero Alignment Tool (2 短销)',{s:10,b:1,f:'#fff',a:'middle'})
+ +`</g>`
+ +T(352,152,'动作：插入右肘轴孔 + 左下臂孔 → 点动 Extension 至顺畅落孔 → Record → 拔工装复检',{s:11,f:'#334155'})
+ +T(352,174,'注：8" (200mm) 系统需先用 Back Position 双销记录 Extension Back 步数',{s:11,f:'#64748b'})
+ +T(352,196,'状态：待对位',{s:11,b:1,f:'#16a34a',id:'cbExtSt'})
+ // 5B: Rotation Zero（长销）
+ +R(336,226,540,164,{f:'#f8fafc',k:'#0d9488',w:2,r:8,id:'cbRotZone'})
+ +T(352,248,'② Section 1b：Robot Rotation Zero（3.2.2）— 长销经 I/O 孔落入前鞋孔',{s:12,b:1,f:'#115e59'})
+ +R(420,276,280,18,{f:'#475569',k:'#1e293b',r:3})+T(560,289,'Loadlock I/O 窗口上方定位孔',{s:10,f:'#fff',a:'middle'})
+ +R(450,330,220,20,{f:'#94a3b8',k:'#1e293b',r:4,id:'cbRotBlade'})+T(560,344,'Robot Blade Front Shoe',{s:10,b:1,a:'middle'})
+ +CI(560,340,6,{f:'#fff',k:'#dc2626',id:'cbRotHole'})
+ +`<g id="cbRotPin" transform="translate(0,-18)">`
+ +`<line x1="560" y1="266" x2="560" y2="342" stroke="#f59e0b" stroke-width="6" stroke-linecap="round"/>`
+ +R(532,254,56,14,{f:'#f59e0b',k:'#92400e',r:3})+T(560,264,'长销',{s:10,b:1,f:'#fff',a:'middle'})
+ +`</g>`
+ +T(352,374,'动作：伸出叶片过 Centerfinder & I/O → 长销落入前鞋孔 → Record → 拔工装复检',{s:11,f:'#334155'})
+ // 5C: Storage Elevator Zero（A/B 中点公式）
+ +R(336,404,540,164,{f:'#f8fafc',k:'#7c3aed',w:2,r:8,id:'cbElevZone'})
+ +T(352,426,'③ Section 2：Storage Elevator Zero（3.3）— 测 A/B 算中点 C=(A+B)/2',{s:12,b:1,f:'#5b21b6'})
+ +`<line x1="400" y1="454" x2="620" y2="454" stroke="#1d4ed8" stroke-width="5"/>`+T(632,458,'上层晶圆（触前鞋记步数 A）',{s:11,f:'#1e3a8a'})
+ +R(430,478,160,14,{f:'#64748b',k:'#1e293b',r:3,id:'cbElevBlade'})+T(510,489,'Blade',{s:9,b:1,f:'#fff',a:'middle'})
+ +`<line x1="400" y1="516" x2="620" y2="516" stroke="#1d4ed8" stroke-width="5"/>`+T(632,520,'下层晶圆（触 T-bar 记步数 B）',{s:11,f:'#1e3a8a'})
+ +R(352,532,506,26,{f:'#ede9fe',k:'#7c3aed',r:4,id:'cbElevFormula'})
+ +T(605,550,'中点公式：C = (A + B) / 2  →  步进升降梯至 C，彻底消除目视误差',{s:12,b:1,f:'#5b21b6',a:'middle'});
+
+// ===== 场景 6：完整校准流程（Section 3 → 7）实操动画 =====
+const calflowSvg=DEFS
+ +T(450,26,'机械手软件向导校准（Section 3 → 7）关键间距与交接位判据',{s:14,b:1,a:'middle'})
+ // 4 张大卡片并排/田字格
+ // 卡 1：Section 3 Cassette Indexer
+ +R(22,48,418,248,{f:'#fffbeb',k:'#d97706',w:2,r:8,id:'cfSec3'})
+ +T(38,72,'Section 3：Cassette Indexer 零位 & 槽距（3.4–3.6）',{s:12,b:1,f:'#92400e'})
+ +R(44,92,160,110,{f:'#fef3c7',k:'#b45309',r:5})
+ +T(124,114,'Cassette Baseplate',{s:11,b:1,a:'middle'})
+ +CI(74,142,8,{f:'#4ade80',k:'#166534'})+T(74,166,'X 调左右',{s:10,a:'middle'})
+ +CI(124,142,8,{f:'#ef4444',k:'#991b1b',id:'cfZscrew'})+T(124,166,'Z 严禁动!',{s:10,b:1,f:'#dc2626',a:'middle'})
+ +CI(174,142,8,{f:'#4ade80',k:'#166534'})+T(174,166,'Y 调前后',{s:10,a:'middle'})
+ +T(220,114,'• 顶两槽(24/25)调水平',{s:11,f:'#78350f'})
+ +T(220,136,'• 底两槽(1/2)测 A/B 算中点',{s:11,f:'#78350f'})
+ +T(220,158,'• 禁止过度伸入片盒防报错',{s:11,f:'#b91c1c'})
+ +T(220,180,'• 穿梭拉杆一端正牙一端反牙',{s:11,f:'#78350f'})
+ +R(44,218,374,62,{f:'#fff',k:'#f59e0b',r:5})
+ +T(56,240,'注意：先用水平仪校平 D-frame 背板，再做右/左零位',{s:11,f:'#92400e'})
+ +T(56,262,'拆装气路 19/20 号管时用短脉冲点气，防穿梭机构猛撞',{s:11,f:'#b91c1c'})
+ // 卡 2：Section 4a Elevator <-> Blade Handoff
+ +R(460,48,418,248,{f:'#f0f9ff',k:'#0284c7',w:2,r:8,id:'cfSec4a'})
+ +T(476,72,'Section 4a：Elevator ↔ Blade 交接位（3.8–3.10）',{s:12,b:1,f:'#0369a1'})
+ +R(484,112,210,18,{f:'#94a3b8',k:'#1e293b',r:3})
+ +`<polygon points="496,112 522,112 512,96 496,96" fill="#475569"/>`
+ +T(512,90,'Rear Shoe 斜面',{s:10,b:1,f:'#0f172a',a:'middle'})
+ +`<line id="cfWaf4a" x1="514" y1="104" x2="670" y2="104" stroke="#2563eb" stroke-width="5"/>`
+ +T(592,152,'① 放片：晶圆边缘落在后鞋斜面一半处滑入 Pocket',{s:11,f:'#0c4a6e',a:'middle'})
+ +T(480,186,'② 通过间隙：晶圆距 Elevator 顶部 ≥ 1/32"（推荐 1/8"）',{s:11,b:1,f:'#0369a1'})
+ +T(480,212,'③ 真空吸盘对中（3.10）：吸盘对准晶圆中心',{s:11,f:'#0c4a6e'})
+ +T(480,236,'   （8" 系统吸盘需在中心偏后 1/16"）',{s:11,b:1,f:'#b45309'})
+ +T(480,264,'④ 每步 Record 后必点 Continue 回零复检',{s:11,f:'#475569'})
+ // 卡 3：Section 4b Cap/Vac & Cassette Handoff
+ +R(22,312,418,266,{f:'#f0fdf4',k:'#16a34a',w:2,r:8,id:'cfSec4b'})
+ +T(38,336,'Section 4b：传感器自动校准 & Cassette 交接（3.11–3.12）',{s:12,b:1,f:'#166534'})
+ +R(44,358,374,78,{f:'#dcfce7',k:'#22c55e',r:6})
+ +T(56,380,'① 3.11 电容 & 真空传感器自动校准：',{s:11,b:1,f:'#14532d'})
+ +T(56,402,'   点 Continue → 机械手自动走一遍取放序列并记录阈值',{s:11,f:'#166534'})
+ +T(56,422,'   若有报错，退出重校对应 Section',{s:11,f:'#b91c1c'})
+ +R(44,452,374,108,{f:'#fff',k:'#16a34a',r:6,id:'cfCassGap'})
+ +T(56,474,'② 3.12 Cassette ↔ Vacuum Chuck 交接位：',{s:11,b:1,f:'#14532d'})
+ +R(64,488,160,54,{f:'#f1f5f9',k:'#475569',r:4})
+ +`<line x1="78" y1="494" x2="78" y2="536" stroke="#1e293b" stroke-width="4"/>`
+ +`<line id="cfCassWaf" x1="100" y1="515" x2="210" y2="515" stroke="#2563eb" stroke-width="5"/>`
+ +T(89,508,'3/16"',{s:10,b:1,f:'#dc2626',a:'middle'})
+ +T(236,506,'• 晶圆距片盒背壁约 3/16"',{s:11,b:1,f:'#dc2626'})
+ +T(236,526,'• 上下左右居中，不擦槽肩',{s:11,f:'#166534'})
+ +T(236,546,'• Record → Continue 回零复检',{s:11,f:'#475569'})
+ // 卡 4：Section 5 & Section 7 Centerfinder + CVD Chamber
+ +R(460,312,418,266,{f:'#faf5ff',k:'#9333ea',w:2,r:8,id:'cfSec57'})
+ +T(476,336,'Section 5 (Centerfinder) & Section 7 (CVD 腔体交接)',{s:12,b:1,f:'#6b21a8'})
+ +R(480,356,378,86,{f:'#f3e8ff',k:'#a855f7',r:6})
+ +T(492,378,'① Section 5 Centerfinder 校准（3.13）：',{s:11,b:1,f:'#581c87'})
+ +T(492,398,'   圆片（4~6"可用两片平边反向叠放）→ 平边片 → 偏置片测试',{s:11,f:'#6b21a8'})
+ +T(492,418,'   验证：偏置晶圆经 I/O 进 Storage Elevator 后必须完全居中',{s:11,b:1,f:'#166534'})
+ +R(480,456,378,104,{f:'#fff',k:'#9333ea',r:6,id:'cfCvdPin'})
+ +T(492,478,'② Section 7 CVD 腔体 Susceptor/Lift & 交接（3.15–3.16）：',{s:11,b:1,f:'#581c87'})
+ +`<line x1="510" y1="504" x2="630" y2="504" stroke="#2563eb" stroke-width="5"/>`
+ +`<line x1="535" y1="520" x2="535" y2="548" stroke="#64748b" stroke-width="4"/>`
+ +`<line x1="605" y1="520" x2="605" y2="548" stroke="#64748b" stroke-width="4"/>`
+ +T(570,516,'1/8" 间隙',{s:10,b:1,f:'#dc2626',a:'middle'})
+ +T(650,504,'• 顶针距晶圆 1/8"',{s:11,b:1,f:'#dc2626'})
+ +T(650,524,'  或 Minimum lift = 2000 步',{s:11,f:'#6b21a8'})
+ +T(650,544,'• 逐腔(A/B/C)校准进出交接位',{s:11,f:'#475569'});
+
+const SCENES={
+  manual:{name:"① Manual Control 屏",svg:manualSvg},
+  maint:{name:"② 报警与维护屏",svg:maintSvg},
+  loadlock:{name:"③ Loadlock 机械手",svg:loadlockSvg},
+  drive:{name:"④ 驱动/机柜/电位器",svg:driveSvg},
+  calbox:{name:"⑤ 校准盒与零位工装",svg:calboxSvg},
+  calflow:{name:"⑥ Sec 3~7 完整校准",svg:calflowSvg}
+};
+
+const q=id=>document.getElementById(id);
+const SC={
+  init:()=>({
+    scene:"manual",
+    extStep:"410",extAt:"Elevator Vacuum Pickup",extHome:"Home sense ON",extDo:"To Home",
+    capA:"6.8 V",capB:"7.3 V",vacOut:"ON",vacSense:"ON",
+    cassAt:"Moving",cassDo:"To Home",ioSens:"Enabled",
+    alarmTxt:"例：Failed to home ROBOT EXTENSION axis.",
+    vacMode:"Vacuum Operation",ioToggle:"Enabled",
+    armExt:115,armRot:0,hasWafer:1,waferOff:4,ioBlocked:0,
+    cb1On:1,vacLcd:"0",vacLed:0,potA:0,potB:0,extAng:0,rotAng:0,
+    cbRotAng:0,cbTogAng:0,cbStep:"Step Inc: 16",extToolY:-20,rotPinY:-18,elevBladeY:478,cbExtSt:"待对位"
+  }),
+  render(S){
+    q("mnExtStep").textContent=S.extStep;q("mnExtAt").textContent=S.extAt;
+    q("mnExtHomeT").textContent=S.extHome;q("mnExtDo").textContent=S.extDo;
+    q("mnCapA").textContent=S.capA;q("mnCapB").textContent=S.capB;
+    q("mnVacOut").textContent=S.vacOut;q("mnVacSense").textContent=S.vacSense;
+    q("mnCassAt").textContent=S.cassAt;q("mnCassDo").textContent=S.cassDo;
+    q("mnIoSens").textContent=S.ioSens;
+    q("mtAlarmTxt").textContent=S.alarmTxt;
+    q("mtVacModeT").textContent=S.vacMode;
+    q("mtIoToggleT").textContent=S.ioToggle;
+    q("mtIoToggle").setAttribute("fill",S.ioToggle==="Enabled"?"#166534":"#991b1b");
+    // Loadlock 机械手姿态
+    q("llArmGrp").setAttribute("transform",`translate(450,200) rotate(${S.armRot})`);
+    const midY=S.armExt*0.5;
+    q("llUpperArm").setAttribute("x2",-35);q("llUpperArm").setAttribute("y2",midY);
+    q("llLowerArm").setAttribute("x1",-35);q("llLowerArm").setAttribute("y1",midY);
+    q("llLowerArm").setAttribute("x2",0);q("llLowerArm").setAttribute("y2",S.armExt);
+    q("llBladeGrp").setAttribute("transform",`translate(0,${S.armExt})`);
+    q("llWafer").setAttribute("opacity",S.hasWafer?1:0);
+    q("llWaferT").setAttribute("opacity",S.hasWafer?1:0);
+    q("llWafer").setAttribute("cx",S.waferOff);
+    q("llIoBeam").setAttribute("stroke",S.ioBlocked?"#ef4444":"#22c55e");
+    q("llInfo1").textContent="步数：Ext "+S.extStep;
+    q("llInfo2").textContent="Vacuum："+S.vacOut;
+    q("llInfo3").textContent="Cap: "+S.capA+" / "+S.capB;
+    // 驱动与机柜
+    q("drCb1").setAttribute("fill",S.cb1On?"#16a34a":"#dc2626");
+    q("drCb1T").textContent=S.cb1On?"CB1 ON":"CB1 OFF(拉出)";
+    q("drVacLcdT").textContent=S.vacLcd;
+    q("drVacLed").setAttribute("fill",S.vacLed?"#22c55e":"#7f1d1d");
+    q("drPotAPtr").setAttribute("transform",`rotate(${S.potA} 550 390)`);
+    q("drPotBPtr").setAttribute("transform",`rotate(${S.potB} 660 390)`);
+    q("drExtPtr").setAttribute("transform",`rotate(${S.extAng} 130 150)`);
+    q("drRotPtr").setAttribute("transform",`rotate(${S.rotAng} 320 150)`);
+    // 校准盒与零位工装
+    q("cbRotPtr").setAttribute("transform",`rotate(${S.cbRotAng} 169 200)`);
+    q("cbTogPtr").setAttribute("transform",`rotate(${S.cbTogAng} 169 436)`);
+    q("cbStepLcdT").textContent=S.cbStep;
+    q("cbExtTool").setAttribute("transform",`translate(0,${S.extToolY})`);
+    q("cbRotPin").setAttribute("transform",`translate(0,${S.rotPinY})`);
+    q("cbElevBlade").setAttribute("y",S.elevBladeY);
+    q("cbExtSt").textContent=S.cbExtSt;
+  }
+};
+
+const STEPS=[
+// ===== 阶段 1：现象与读数 =====
+{phase:"1. 现象读数",scene:"manual",t:"先读懂当前 Handler manual control 屏上的 4 处核心异常",
+ where:[
+   {id:"mnSysTab",t:"disp",l:"System 红标（有活动报警）"},
+   {id:"mnExtHome",t:"tp",l:"Ext step 410 但 Home sense ON"},
+   {id:"mnCapVacBox",t:"disp",l:"Cap 6.8/7.3V + Vac ON（带片）"},
+   {id:"mnCassBox",t:"part",l:"Cassette Elev 卡 Moving"}
+ ],
+ do:["不要急着再点 Home all robot axes 或 Touch to go！",
+     "逐格记下当前 4 处关键读数：",
+     "① System 红色：有未处理的传片报警；",
+     "② Cap A=6.8V / Cap B=7.3V，Vacuum Out/Sense=ON → 叶片真空吸盘上正吸着一片晶圆；",
+     "③ Robot Extension 在 step 410（Elevator Vacuum Pickup），Home sense 却显示 ON；",
+     "④ Cassette Elevator 卡在 At: Moving（step 12296, Home OFF, Comb A:OFF B:ON）。"],
+ expect:["三个轴（Extension / Rotation / Cassette Elevator）的 Do 全部停在 To Home，说明回零流程在某一环被卡住或互锁拦截。"],
+ measure:{pt:"Handler manual control 屏",pass:"空片回零后：Cap 3.0–4.0V、Vac OFF、各轴 IDLE",fail:"当前带片 + Home sense 异常 + Cassette 卡 Moving"},
+ why:"先读清同屏状态，才能避免带片强行回零导致撞片、碎片。",
+ next:1,src:"用户实拍图 1/2｜平台功能说明 p.163-168｜Advanced Calibrations p.84-85"},
+
+{phase:"1. 查报警原话",scene:"maint",t:"零风险第一步：点红色 System → Control System 读报警文字",
+ where:[{id:"mtAlarmLine",t:"disp",l:"读取报警行原话"},{id:"mtBtnAbort",t:"key",l:"恢复选项区"}],
+ do:["在屏幕左上角点红色 System 标签 → 下拉选 Control System。",
+     "完整抄下中间报警行的英文原文（不要先盲目点 IGNORE 或 RETRY）。"],
+ cmd:[{k:"System",t:"点左上角红色 System"},{k:"Control System",t:"查看报警行与恢复选项"}],
+ expect:["常见 3 类报错：",
+         "A. Capacitive / Wafer misaligned / Vacuum 报错 → 晶圆吸偏或带片报警；",
+         "B. Failed to home ROBOT EXTENSION axis → 伸出轴回零光耦/编码器/机械异常；",
+         "C. I/O Wafer Sensor / Cassette Indexer 报错 → I/O 挡光或片盒升降梯卡阻。"],
+ why:"手册 10.5 节规定：所有 Wafer Handler 故障必须在 System Control 屏查看原话并选择恢复动作。",
+ next:2,src:"操作与编程培训手册 10.5 节 p.335"},
+
+// ===== 阶段 2：隔离排查与最小实验 =====
+{phase:"2. 最小实验",scene:"loadlock",t:"隔窗目视确认 Loadlock 内物理状态（不伸手、不强动）",
+ where:[{id:"llBlade",t:"part",l:"看叶片实际位置与晶圆"},{id:"llIoBeam",t:"tp",l:"看 I/O 狭缝阀有无掉片"}],
+ warn:"Loadlock 虽已在 At Atm.，但工艺腔 A/B/C 仍在真空态，严禁误开 A/B/C 狭缝阀；观察时手勿伸入机械手运动区域！",
+ do:["透过 Loadlock 上盖观察窗与 I/O 窗口肉眼确认 3 件事：",
+     "1) 叶片上是否真的吸着一片晶圆？是否偏斜或擦到 Storage Elevator Slot 6/7？",
+     "2) 叶片物理上是「伸在 Storage Elevator 里」还是「已经缩回 Home 位」？",
+     "3) I/O 狭缝阀口有无掉片挡住 I/O Wafer Sensor 光束？"],
+ expect:["根据目视结果，直接走下方对应分支："],
+ anim(S){S.armExt=115;S.hasWafer=1;S.waferOff=6},
+ branches:[
+   {l:"分支 A：叶片上确实吸着片（或片偏斜），先安全取片并测 Cap A/B",go:3},
+   {l:"分支 B：叶片实际伸在外面，但屏幕 Home sense 却一直 ON",go:4},
+   {l:"分支 C：I/O 处有片挡光，或 Cassette Elevator 机械/皮带卡住",go:5}
+ ],
+ src:"平台功能说明 4.4.4/4.6 节 p.141, 153"},
+
+{phase:"2A. 带片处置",scene:"loadlock",t:"分支 A：安全取片并验证 Cap A/B 与 Vacuum Sense 回落",
+ where:[{id:"llBlade",t:"part",l:"叶片真空吸盘与 Cap A/B"},{id:"llStor",t:"part",l:"Storage Elevator Slot 6"}],
+ warn:"必须在 Loadlock At Atm.、确认晶圆未卡死在槽内后再操作；取片前先确认另一手/夹具接稳，防止关真空瞬间晶圆滑落。",
+ do:["在 System Control 点 Abort 中止卡死的回零任务。",
+     "若晶圆在叶片吸盘上且可安全取出：在 Handler manual control 屏点 Vacuum Out → OFF（或先手动微调 Elevator 托住晶圆），将晶圆安全取下。",
+     "取片后立刻回看 Handler manual control 屏的 Cap A / Cap B 与 Vacuum Sense。"],
+ cmd:[{k:"Vacuum Out → OFF",t:"关闭叶片真空阀"},{k:"观察 Cap A/B",t:"对比有片与无片压差"}],
+ expect:["正常：取片后 Vacuum Sense 变 OFF；Cap A / Cap B 降回 3.0–4.0 V，且较有片时下降 ≥ 2.0 V。",
+         "动画演示：关闭真空并移走晶圆后，Cap A/B 回落至 3.5V。"],
+ measure:{pt:"Cap A / Cap B（Handler manual control）",pass:"无片 3.0–4.0 V；取片降幅 ≥ 2.0 V；Vacuum Sense OFF",fail:"无片仍 > 4.0 V 或 A/B 差值大 → 需查 Buffer I/O 偏置（跳至步骤 8）"},
+ anim(S){later(700,()=>{S.vacOut="OFF";S.vacSense="OFF";S.hasWafer=0;S.capA="3.5 V";S.capB="3.6 V";S.extStep="410"})},
+ branches:[
+   {l:"取片后 Cap/Vac 正常 → 去单轴回零验证（步骤 7）",go:6},
+   {l:"取片后 Cap 电压仍偏高/异常 → 查 Buffer I/O 偏置（步骤 8）",go:7},
+   {l:"同时存在 Ext Home sense 常 ON → 查分支 B（步骤 5）",go:4}
+ ],
+ src:"Advanced Calibrations 3.1.4 节 p.84-85"},
+
+{phase:"2B. 伸出轴查修",scene:"drive",t:"分支 B：排查 Extension Home 光耦（DI2）、挡片与 48V CB1",
+ where:[{id:"drExtOpto",t:"tp",l:"Ext Home/Comb 光耦"},{id:"drExtPulley",t:"part",l:"Extension 绕线轮与钢丝绳"},{id:"drCb1",t:"sw",l:"DC Power 48V CB1"}],
+ warn:"检查 Loadlock 下方光耦、绕线轮或插拔线束前，务必拉出 DC Power Supply Box 的 48V 断路器 CB1，防步进电机突然动作夹伤！",
+ do:["先看机柜 DC Power Supply Box：确认 48V CB1 未跳闸（推入为 ON）。",
+     "若叶片物理伸出（step 410）但 Home sense 仍 ON：拉出 CB1 断电，打开 Loadlock 底部护罩检查：",
+     "1) Extension Home 光耦是否脏污、松脱或损坏；",
+     "2) 旋转挡片（Extension Flag）紧定螺钉是否松动移位；",
+     "3) 驱动皮带与不锈钢钢丝绳是否打滑/松脱，导致步数与物理位置脱节。",
+     "4) 对照 1992 日语版原理图 Vol 1 Sheet 2（DI2 EXTENSION AT HOME / DI2-6 COMB）与 Vol 2 Fig 7-25 查通断。"],
+ expect:["手盘 Extension Winder Pulley 经过 Home 缺口时，上电观察屏幕 Home sense 必须清晰在 ON/OFF 间切换。"],
+ measure:{pt:"DI2 EXTENSION AT HOME（Vol 1 p.116 / Vol 2 p.210）",pass:"挡片进出缺口时 Home sense 随物理位置可靠翻转",fail:"常 ON 或常 OFF → 清洁/更换光耦或紧固挡片/线束"},
+ anim(S){S.cb1On=0;anim(1200,k=>{S.extAng=k*120})},
+ next:6,src:"平台功能说明 Fig 4-10 p.139｜Vol 1 p.26, 116｜Vol 2 Fig 7-25 p.210"},
+
+{phase:"2C. 片盒梯查修",scene:"drive",t:"分支 C：排查 Cassette Elevator 卡 Moving 与 I/O 挡光",
+ where:[{id:"drCassBelt",t:"part",l:"Cassette Indexer 皮带与光耦"},{id:"drCb1",t:"sw",l:"确认 48V CB1 供电"}],
+ warn:"检查皮带与丝杠前拉出 48V CB1 断电，严禁带电用手拨动皮带！",
+ do:["1) 先确认 I/O 狭缝阀前无晶圆/异物遮挡 I/O Wafer Sensor（手册 4.6 节：一旦挡光，软件禁用 Cassette Indexer、I/O 阀与 Storage Elevator）。",
+     "2) 拉出 CB1，检查 Cassette Handler 驱动皮带是否松脱/断齿，丝杠是否有异物卡阻。",
+     "3) 检查 Cassette Elevator Home 光耦（DI3-6）与 Comb A / B 光耦（DI3-3 / DI3-1）。"],
+ expect:["排除挡光/卡阻后，Cassette Elevator 应能脱离 Moving 状态并正常响应 To Home。"],
+ measure:{pt:"DI3-1 (Comb B) / DI3-3 (Comb A) / DI3-6 (Home)",pass:"升降运动时 Comb A/B 交替翻转，回零点 Home 变 ON",fail:"皮带打滑或光耦无变化 → 更换皮带/光耦"},
+ next:6,src:"平台功能说明 4.6 节 p.153｜Basic PM Fig 2-1 p.11｜Vol 1 p.27, 118"},
+
+{phase:"2. 恢复与决策",scene:"manual",t:"空片单轴回零验证：判断是否需要重新校准机械手",
+ where:[{id:"mnExtBox",t:"part",l:"① 先单轴 Home Ext"},{id:"mnRotBox",t:"part",l:"② 再 Home Rot"},{id:"mnStorBox",t:"part",l:"③ 再 Home Stor"},{id:"mnCassBox",t:"part",l:"④ 最后 Home Cass"}],
+ do:["确认腔内与叶片均无晶圆，在 Handler manual control 屏按手册回零顺序逐轴选 Do → To Home：",
+     "顺序：Robot Extension → Robot Rotation → Storage Elevator → Cassette Elevator。",
+     "四轴均成功回到 Home（At: Home, Do: IDLE）后，切到 Control Handler 点 Home all robot axes 验证。"],
+ cmd:[{k:"Do → To Home",t:"按 Ext → Rot → Stor → Cass 逐轴回零"}],
+ expect:["四轴顺利回零，Home sense / Comb sense 逻辑正常，System 红标消除。"],
+ anim(S){
+   S.capA="3.5 V";S.capB="3.6 V";S.vacOut="OFF";S.vacSense="OFF";
+   later(700,()=>{S.extStep="0";S.extAt="Home";S.extDo="(IDLE)";S.cassAt="Home";S.cassDo="(IDLE)"});
+ },
+ branches:[
+   {l:"仅是误操作/带片中断，且位置完全准确 → 排故完成",go:17},
+   {l:"拆动过光耦/挡片/钢丝绳/皮带，或传片位置偏移 → 进入机械手完整校准！",go:7}
+ ],
+ src:"操作与编程培训手册 p.373｜Advanced Calibrations p.77"},
+
+// ===== 阶段 3：机械手校准前准备 =====
+{phase:"3. 校准前置",scene:"drive",t:"校准前置检查：叶片真空开关调零 & Cap A/B 电压校准",
+ where:[{id:"drVacZero",t:"key",l:"真空开关 Zero 调零键"},{id:"drPotA",t:"pot",l:"Buffer I/O A offset"},{id:"drPotB",t:"pot",l:"Buffer I/O B offset"},{id:"drPotTh",t:"pot",l:"THRESHOLD（严禁动！）"}],
+ warn:"校准前必须确认机械手已调水平（Ch.2）；严禁拧动 Buffer I/O 板上的 THRESHOLD 电位器！",
+ do:["① 叶片真空开关（3.1.2，Loadlock 大气压下）：看 LCD 是否显示 0，若不为 0 按 Zero 键归零；吸片时约 160 Torr 动作灯亮。",
+     "② 电容传感器（3.1.4）：先在 Service → System Constants 将 Constant 1776 设为 78%。",
+     "③ 无片时验证 Cap A/B = 3.0–4.0 V；打开 Vacuum Out=ON 放标准片在吸盘上，对照尺寸核对电压，偏差时微调 Buffer I/O 板 A offset / B offset。",
+     "④ 取下晶圆，确认压降 ≥ 2.0 V。"],
+ measure:{pt:"Cap A / Cap B（或 Big I/O AI 46 / 47）",pass:"无片 3.0–4.0V；吸片 4\"=4.75±0.5V / 5-6\"=5.75±0.5V / 8\"=6.75±0.5V",fail:"无法调到范围 → 查叶片放大板或线束（Ch.4）"},
+ anim(S){S.vacLcd="0";S.vacLed=0;later(600,()=>{S.vacLcd="160";S.vacLed=1;S.potA=25;S.potB=-20})},
+ next:8,src:"Advanced Calibrations 3.1.1–3.1.4 节 p.77–86"},
+
+{phase:"3. 硬件准备",scene:"drive",t:"校准前硬件准备（3.1.7）：插校准盒 P2、拉 CB1 手盘归位",
+ where:[{id:"drP2",t:"tp",l:"后部 P2 插校准盒"},{id:"drCb1",t:"sw",l:"先拉出 CB1，手盘后再推回"},{id:"drExtPulley",t:"part",l:"手盘缩回机械手"},{id:"drRotPulley",t:"part",l:"手盘正对 Storage Elevator"}],
+ warn:"必须先拉出 48V 断路器 CB1 再手盘绕线轮！未拔 Endpoint 时不可强插 P2。",
+ do:["1) 机台后部 RS-232 Video Interconnect Panel 的 P2 插上 Wafer Handler Calibration Box（0010-09088）；若装有 Endpoint 需先拔下。",
+     "2) 确认 Centerfinder 板 J1 已插紧；拉出 DC Power Supply Box 的 48V 断路器 CB1。",
+     "3) 手动转动 Extension 大绕线轮使机械手完全缩回；转动 Rotation 大绕线轮使叶片前端正对 Storage Elevator。",
+     "4) 将 CB1 推回 ON。"],
+ expect:["机械手已安全处于完全缩回、正对 Storage Elevator 的初始姿态，校准盒供电就绪。"],
+ anim(S){S.cb1On=0;anim(900,k=>{S.extAng=-90*k;S.rotAng=60*k},()=>{later(400,()=>{S.cb1On=1})})},
+ next:9,src:"Advanced Calibrations 3.1.7 节 p.92–95"},
+
+{phase:"3. 软件准备",scene:"maint",t:"校准前软件设置：忽略真空传感器、禁用 I/O 传感器并进向导",
+ where:[{id:"mtVacMode",t:"key",l:"改为 Ignore Vacuum Sensors"},{id:"mtIoToggle",t:"sw",l:"I/O Wafer Sensor 改 Disabled"},{id:"mtCalEntry",t:"key",l:"进 Calibrate Handler 选 Option 1"}],
+ warn:"严禁选择旧版软件中的 Section 8（Center Finder Characterization），会导致机械手不可逆损坏！",
+ do:["1) 在 Control Handler 屏点 Vacuum Operation → 选 Ignore Vacuum Sensors。",
+     "2) 点 Service → System Configuration → Configure Systems → Page 2，将 I/O Wafer Sensor 改为 Disabled。",
+     "3) 点顶部 Wafer → Calibrate Handler，按顺序从 Section 1 做到 Section 6（CVD 腔体再做 Section 7）。",
+     "4) 每次进入 Section 弹窗后，一律选 Option 1（校准盒向导模式），不要选 Option 2。"],
+ cmd:[{k:"Ignore Vacuum Sensors",t:"允许大气态校准"},{k:"I/O Sensor → Disabled",t:"校准完务必恢复"},{k:"Wafer → Calibrate Handler → Option 1",t:"启动软件向导"}],
+ expect:["屏幕进入 Handler Calibration Screen，左侧显示轴编号，与校准盒旋钮 1–5 档一一对应。"],
+ anim(S){later(500,()=>{S.vacMode="Ignore Vacuum Sensors";S.ioToggle="Disabled"})},
+ next:10,src:"Advanced Calibrations 3.1.6–3.1.7 节 p.90–92"},
+
+// ===== 阶段 4：机械手核心校准（动画逐步演示） =====
+{phase:"4. 校准 Sec 1a",scene:"calbox",t:"Section 1a：Robot Extension Zero Position（双短销对位）",
+ where:[{id:"cbRotary",t:"sw",l:"旋钮选 Ext / Pos 4 选步长"},{id:"cbToggle",t:"sw",l:"拨动 A(+)/B(−) 微调"},{id:"cbExtZone",t:"part",l:"双短销插入右肘轴孔+左下臂孔"}],
+ warn:"点 Continue 回零复检前，务必先拔出 Zero Alignment Tool！否则机械手运动会直接撞毁工装和机械臂！",
+ do:["注：若是 8\" (200mm) 系统，先用 5 销工装的 Back Position 双销定位并记入 Show Robot Calib → Extension Back。",
+     "1) 选 Section 1 → Option 1；将 Zero Alignment Tool 的两根短销对准右肘轴孔（Right Elbow Shaft）和左下臂孔（Lower Left Arm）。",
+     "2) 校准盒旋钮转到 Pos 4 选步长（粗调用 16，精调用 1 或 2），再转回 Extension 轴，拨动 A/B 开关微调至两根短销无阻力完全落孔。",
+     "3) 屏幕点 Record and Continue。",
+     "4) 【关键】拔下对齐工装！再点 Continue，软件自动回零并回到记录的零位。",
+     "5) 重新插入工装复检：若顺畅落孔则拔下工装点 Continue；否则微调后点 Record and Recheck。"],
+ cmd:[{k:"Pos 4 + A/B",t:"设定步长 16→2→1"},{k:"Record and Continue",t:"记录零位"},{k:"拔工装 → Continue",t:"自动回零并复检"}],
+ expect:["动画演示：双短销顺利落入两定位孔 → 记录 → 拔出工装。"],
+ anim(S){S.cbRotAng=-35;S.cbStep="Step Inc: 2";S.cbTogAng=-25;anim(900,k=>{S.extToolY=-20+20*k},()=>{S.cbExtSt="双短销已落孔 → Record → 拔工装！"})},
+ next:11,src:"Advanced Calibrations 3.2.1 节 p.96–97"},
+
+{phase:"4. 校准 Sec 1b",scene:"calbox",t:"Section 1b：Robot Rotation Zero Position（长销对位）",
+ where:[{id:"cbRotary",t:"sw",l:"旋钮切到 Rotation 轴"},{id:"cbRotZone",t:"part",l:"长销经 I/O 孔落入叶片前鞋孔"}],
+ warn:"同上：点 Continue 让机械手自动回零前，必须先拔出长销！",
+ do:["1) 若片盒门关闭，点 Wafer → Open/Close Door 打开前门。",
+     "2) 用校准盒将叶片前端伸出，穿过 Centerfinder 传感器板缺口和 I/O 狭缝阀窗口中心。",
+     "3) 将 Zero Alignment Tool 的长销插入 Loadlock I/O 窗口正上方的定位孔。",
+     "4) 从 I/O 口一边观察长销与叶片，一边用校准盒小步点动 Rotation（及微调 Extension），直至长销垂直落入叶片前鞋（Front Shoe）定位孔。",
+     "5) 点 Record and Continue → 拔出对齐工装 → 点 Continue 自动回零并复检。",
+     "6) 复检合格后拔出工装点 Continue，装回右肘关节盖帽。"],
+ expect:["动画演示：长销垂直穿过 I/O 上方定位孔，精准落入叶片前鞋孔。"],
+ anim(S){S.cbRotAng=20;S.cbStep="Step Inc: 1";S.cbTogAng=25;anim(900,k=>{S.rotPinY=-18+18*k})},
+ next:12,src:"Advanced Calibrations 3.2.2 节 p.98–99"},
+
+{phase:"4. 校准 Sec 2",scene:"calbox",t:"Section 2：Storage Elevator Zero Position（测 A/B 算中点）",
+ where:[{id:"cbElevZone",t:"part",l:"叶片居中于顶层两片晶圆间"},{id:"cbElevFormula",t:"disp",l:"中点公式 C=(A+B)/2"}],
+ warn:"移动 Storage Elevator 时务必用小步长（1/2/4 步）慢速点动，防止压弯叶片！",
+ do:["1) 在 Storage Elevator 顶层两槽放两片测试晶圆（下片可反放减少反光），叶片清空，点 Continue。",
+     "2) 用校准盒把叶片伸入两片晶圆之间。",
+     "3) 慢速点动升降梯，使上层晶圆刚好轻触叶片前鞋 → 在 Monitor Handler 记下步数 A。",
+     "4) 慢速反向点动升降梯，使下层晶圆刚好轻触叶片底部 T-bar → 记下步数 B。",
+     "5) 计算 C = (A + B) / 2，用校准盒将升降梯精确步进至步数 C。",
+     "6) 点 Record and Continue → 点 Continue 自动回零复检 → 合格后取下晶圆。"],
+ measure:{pt:"Storage Elevator 步数（Monitor Handler）",pass:"定位至 C = (A + B) / 2，叶片上下间隙完全相等",fail:"有刮擦或偏心 → 重测 A/B 并 Record and Recheck"},
+ anim(S){S.cbRotAng=75;S.cbStep="Step Inc: 4";anim(600,k=>{S.elevBladeY=478-16*k},()=>{later(300,()=>{anim(600,k=>{S.elevBladeY=462+34*k},()=>{later(300,()=>{anim(500,k=>{S.elevBladeY=496-18*k})})})})})},
+ next:13,src:"Advanced Calibrations 3.3 节 p.101–102"},
+
+{phase:"4. 校准 Sec 3",scene:"calflow",t:"Section 3：Cassette Indexer 零位、槽距与穿梭对齐（3.4–3.6）",
+ where:[{id:"cfSec3",t:"part",l:"右/左片盒零位与槽距"},{id:"cfZscrew",t:"sw",l:"严禁动底座中间 Z 螺钉！"}],
+ warn:"严禁拧动片盒底座前中部的 Z 螺钉（仅出厂设定）！严禁让叶片过度伸入片盒，否则报 Extension Encoder Error 并撞 T-bar！",
+ do:["1) 先用水平仪检查 Indexer D-frame 背板与底座水平度。",
+     "2) Indexer Right / Left Zero（3.4.1/3.4.2）：片盒 24/25 槽放两片晶圆，调 X 螺钉校左右倾角、Y 螺钉校前后倾角，测 A/B 算中点。",
+     "3) Between & Bottom Slot Spacing（3.5）：两片晶圆改放底槽（1/2 槽），测 A/B 算中点，确保 Slot 1 不撞片盒底。",
+     "4) Shuttle Side-to-Side（3.6）：如需调左右穿梭，松开拉杆两头锁母（注意一端正牙、一端反牙），接回 19/20 号气管时用短气脉冲防猛撞。"],
+ expect:["左右片盒 1~25 槽均与机械手叶片保持平行且居中，进出不擦槽肩。"],
+ next:14,src:"Advanced Calibrations 3.4–3.6 节 p.102–110"},
+
+{phase:"4. 校准 Sec 4a",scene:"calflow",t:"Section 4a：Storage Elevator ↔ Blade 交接位（3.8–3.10）",
+ where:[{id:"cfSec4a",t:"part",l:"后鞋斜面承片 & 顶部间隙 & 吸盘对中"}],
+ do:["1) Blade Pocket → Storage Elevator（3.8）：叶片 Pocket 放一片晶圆，调至晶圆在 Elevator 上方居中 → Record & 复检。",
+     "2) Storage Elevator → Blade Pocket（3.9）：降 Elevator 放片，调伸出使晶圆近腔心边缘落在后鞋（Rear Shoe）斜面一半处并滑入 Pocket → Record & 复检。",
+     "3) 步进叶片穿过 Elevator，调高度使晶圆距 Elevator 顶部间隙 ≥ 1/32\"（推荐 1/8\"）→ Record。",
+     "4) Storage Elevator → Vacuum Chuck（3.10）：晶圆平边平行于叶片前沿，调伸出使真空吸盘对准晶圆中心（8\" 系统吸盘在中心偏后 1/16\"）→ Record & 复检。"],
+ measure:{pt:"Elevator 顶部间隙 / 真空吸盘位置",pass:"顶部间隙 ≥ 1/32\"（推荐 1/8\"）；8\" 吸盘偏后 1/16\"",fail:"擦边或滑片 → 微调后 Record and Continue 重测"},
+ next:15,src:"Advanced Calibrations 3.8–3.10 节 p.111–112"},
+
+{phase:"4. 校准 Sec 4b",scene:"calflow",t:"Section 4b：电容/真空传感器自动校准 & Cassette 交接（3.11–3.12）",
+ where:[{id:"cfSec4b",t:"disp",l:"自动校准 Cap & Vac 传感器"},{id:"cfCassGap",t:"part",l:"片盒背壁间隙约 3/16\""}],
+ do:["1) 电容与真空传感器校准（3.11）：点 Continue，机械手自动运行预设取放序列，自动标定 Cap A/B 与 Vacuum 判据；观察全程无报警、无偏斜后点 Continue。",
+     "2) Cassette ↔ Vacuum Chuck（3.12）：左侧放空片盒、Elevator Slot 8 放晶圆（平边平行叶片前沿），点 Continue。",
+     "3) 用校准盒缓慢将晶圆伸入片盒，直至晶圆边缘距片盒背壁约 3/16\"，且上下左右居中、不触碰片盒侧壁与槽肩。",
+     "4) 点 Record and Continue → Continue 自动回零复检。"],
+ measure:{pt:"晶圆与片盒背壁间隙",pass:"约 3/16\"，四面无擦碰，自动传感器序列零报错",fail:"擦壁或传感器报错 → 重调对应 Section"},
+ next:16,src:"Advanced Calibrations 3.11–3.12 节 p.113–114"},
+
+{phase:"4. 校准 Sec 5 & 7",scene:"calflow",t:"Section 5（Centerfinder）& Section 7（CVD 腔体交接）",
+ where:[{id:"cfSec57",t:"part",l:"Centerfinder 自动对中"},{id:"cfCvdPin",t:"part",l:"CVD 顶针 1/8\" 间隙"}],
+ do:["1) Centerfinder 校准（3.13，Section 5）：",
+     "   • 顶槽放圆片（4–6\" 系统用酒精擦净两片平边反向叠放模拟圆片，8\" 用一片）→ 点 Continue 自动校准；",
+     "   • 换平边/缺口片再校准一次；",
+     "   • 左侧片盒顶槽放一片故意略微偏置的测试片 → 点 Continue，验证送入 Storage Elevator 后完全居中。",
+     "2) CVD 腔体顶针与交接（3.15–3.16，Section 7）：",
+     "   • 退出主向导 → 选 Section 7 → Option 1，逐腔（A / B / C）校准；",
+     "   • 叶片送片至最高两根顶针上方，调顶针距晶圆 1/8\"（或将 Minimum lift 设为 2000 步）→ Record；",
+     "   • 校准叶片进出各 CVD 腔体狭缝阀与顶针的交接中心位置并复检。"],
+ measure:{pt:"Centerfinder 对中 / CVD 顶针间隙",pass:"偏置片送入 Elevator 后完全居中；顶针间隙 1/8\"（或 2000 步）",fail:"未居中 → 重做 Section 5"},
+ next:17,src:"Advanced Calibrations 3.13, 3.15–3.16 节 p.114–118"},
+
+{phase:"5. 收尾恢复",scene:"maint",t:"收尾恢复：重开 I/O Sensor、恢复 Vacuum Operation、拔校准盒",
+ where:[{id:"mtIoToggle",t:"sw",l:"恢复 I/O Wafer Sensor Enabled"},{id:"mtVacMode",t:"key",l:"恢复 Vacuum Operation"},{id:"mtHomeAll",t:"key",l:"Home all robot axes 验证"}],
+ warn:"遗漏恢复 I/O Wafer Sensor Enabled 会导致唯一硬件传片防撞互锁失效！务必逐项核对！",
+ do:["1) Service → System Configuration → Configure Systems → Page 2 → 将 I/O Wafer Sensor 改回 Enabled（3.16 Step 12）。",
+     "2) Control Handler → 将 Ignore Vacuum Sensors 改回 Vacuum Operation。",
+     "3) 机台后部 P2 拔下 Wafer Handler Calibration Box，重新接回 Endpoint（如有）。",
+     "4) 执行 Home all robot axes，并用测试片在 Cassette ↔ Storage Elevator ↔ Chamber A/B/C 做 2–3 轮空跑传片验证无报错、无擦碰。"],
+ cmd:[{k:"I/O Sensor → Enabled",t:"恢复防撞保护"},{k:"Vacuum Operation",t:"恢复正常真空传片"},{k:"拔校准盒 / 接 Endpoint",t:"恢复硬件连接"}],
+ expect:["四轴回零顺畅，Cap A/B 与 Vacuum Sense 读数正常，测试片传片全程居中零报警。"],
+ anim(S){S.vacMode="Vacuum Operation";S.ioToggle="Enabled";S.alarmTxt="No Active Alarm（系统就绪）"},
+ end:true,src:"Advanced Calibrations 3.16 Step 12–13 p.118"}
+];
+
+const NS="http://www.w3.org/2000/svg",$=id=>document.getElementById(id);
+const C={sw:"#ea580c",pot:"#9333ea",tp:"#dc2626",disp:"#16a34a",key:"#2563eb",dvm:"#475569",part:"#0d9488"};
+const TN={sw:"开关/阀",pot:"电位器",tp:"测试点/针脚",disp:"显示屏",key:"按键",dvm:"仪表",part:"运动部件"};
+let S={},cur=0,hist=[],gen=0,timer=null;
+$("ttl").textContent=META.title;$("sub").textContent=META.sub;
+$("legend").innerHTML=Object.keys(C).map(k=>`<span><i style="background:${C[k]}"></i>${TN[k]}</span>`).join("");
+const svg=$("svg");
+Object.keys(SCENES).forEach(id=>{const g=document.createElementNS(NS,"g");g.id="sc_"+id;g.innerHTML=SCENES[id].svg;svg.appendChild(g)});
+const mk=document.createElementNS(NS,"g");mk.id="marks";svg.appendChild(mk);
+$("tabs").innerHTML=Object.keys(SCENES).map(id=>`<span data-s="${id}">${SCENES[id].name}</span>`).join("");
+[...$("tabs").children].forEach(t=>t.onclick=()=>{showScene(t.dataset.s);drawMarks([])});
+function showScene(id){S.scene=id;Object.keys(SCENES).forEach(k=>$("sc_"+k).style.display=k===id?"":"none");[...$("tabs").children].forEach(t=>t.className=t.dataset.s===id?"on":"");SC.render(S)}
+function anim(ms,fn,done){const g=gen,t0=performance.now();(function f(t){if(g!==gen)return;const k=Math.min(1,(t-t0)/ms);fn(k);SC.render(S);if(k<1)requestAnimationFrame(f);else done&&done()})(t0)}
+function later(ms,fn){const g=gen;setTimeout(()=>{if(g===gen){fn();SC.render(S)}},ms)}
+function center(id){const b=$(id).getBBox();return[b.x+b.width/2,b.y+b.height/2]}
+function lead(pathId,fromId,toId){const p=$(pathId);if(!toId){p.setAttribute("opacity",0);return}const[fx,fy]=center(fromId),[tx,ty]=center(toId);p.setAttribute("opacity",1);p.setAttribute("d",`M${fx} ${fy} C${fx} ${fy-130},${tx+50} ${ty+110},${tx} ${ty}`)}
+function drawMarks(list){mk.innerHTML="";const used=[];list.forEach((m,i)=>{const el=$(m.id);if(!el)return;const b=el.getBBox(),col=C[m.t]||"#000",p=6;
+ const r=document.createElementNS(NS,"rect");[["x",b.x-p],["y",b.y-p],["width",b.width+2*p],["height",b.height+2*p],["rx",8],["fill","none"],["stroke",col],["class","pulse"]].forEach(([k,v])=>r.setAttribute(k,v));mk.appendChild(r);
+ let x=b.x-p,y=b.y-p;for(let n=0;n<10&&used.some(u=>Math.abs(u[0]-x)<24&&Math.abs(u[1]-y)<24);n++)x+=24;used.push([x,y]);
+ const g=document.createElementNS(NS,"g");g.innerHTML=`<circle cx="${x}" cy="${y}" r="12" fill="${col}" stroke="#fff" stroke-width="2"/><text x="${x}" y="${y+5}" font-size="14" font-weight="700" fill="#fff" text-anchor="middle">${i+1}</text>`;mk.appendChild(g)});
+ $("markList").innerHTML=list.map((m,n)=>`<span class="chip" style="background:${C[m.t]}">${n+1} ${m.l}</span>`).join("")}
+const L=a=>[].concat(a||[]);
+function panel(s,i){let h=`<div><span class="phase">${s.phase||""}</span><span style="color:#6b7280;font-size:12px">${i+1}/${STEPS.length}</span></div><div id="ttl2">${s.t}</div>`;
+ if(s.warn)h+=`<div class="sec warn">⚠ ${s.warn}</div>`;
+ if(s.where)h+=`<div class="sec"><b>🎯 位置（图上编号）</b>${s.where.map((m,n)=>`<span class="chip" style="background:${C[m.t]}">${n+1} ${m.l}</span>`).join("")}</div>`;
+ if(s.do)h+=`<div class="sec do"><b>✋ 动作</b>${L(s.do).map(x=>`<div>${x}</div>`).join("")}</div>`;
+ if(s.cmd)h+=`<div class="sec cmd"><b>⌨ 按键 / 命令</b>${s.cmd.map(c=>`<div><span class="k">${c.k}</span> ${c.t}</div>`).join("")}</div>`;
+ if(s.expect)h+=`<div class="sec exp"><b>👀 会看到 / 会动</b>${L(s.expect).map(x=>`<div>${x}</div>`).join("")}</div>`;
+ if(s.measure){const m=s.measure;h+=`<div class="sec meas"><b>📏 测量与判据</b><table class="m">${[["测哪里",m.pt],["仪表",m.mode],["正常",m.pass],["异常",m.fail]].filter(r=>r[1]).map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join("")}</table></div>`}
+ if(s.why)h+=`<div class="sec why"><b>💡 为什么</b>${s.why}</div>`;
+ if(s.branches)h+=`<div class="sec"><b>➡ 根据结果选择</b>${s.branches.map((b,n)=>`<button class="br" data-b="${b.go}">${b.l}</button>`).join("")}</div>`;
+ if(s.src)h+=`<div class="src">依据：${s.src}</div>`;
+ $("panel").innerHTML=h;[...document.querySelectorAll(".br")].forEach(b=>b.onclick=()=>{stop();go(+b.dataset.b)})}
+function go(i,back){gen++;const s=STEPS[i];if(!back)hist.push(cur);cur=i;S=SC.init();Object.assign(S,s.set||{});showScene(s.scene);drawMarks(s.where||[]);panel(s,i);SC.render(S);s.anim&&s.anim(S);
+ [...$("dots").children].forEach((d,n)=>d.className=n===i?"on":"")}
+function stop(){clearInterval(timer);timer=null;$("play").textContent="▶ 自动播放"}
+function nextIdx(){const s=STEPS[cur];if(s.branches||s.end)return null;return s.next!==undefined?s.next:(cur+1<STEPS.length?cur+1:null)}
+$("dots").innerHTML=STEPS.map((s,i)=>`<span title="${s.t}">${i+1}</span>`).join("");[...$("dots").children].forEach((d,i)=>d.onclick=()=>{stop();hist=[];go(i)});
+$("next").onclick=()=>{stop();const n=nextIdx();if(n!==null)go(n)};$("prev").onclick=()=>{stop();if(hist.length)go(hist.pop(),true)};$("rst").onclick=()=>{stop();hist=[];go(0)};
+$("play").onclick=()=>{if(timer)return stop();$("play").textContent="⏸ 暂停";timer=setInterval(()=>{const n=nextIdx();if(n===null)return stop();go(n)},6000)};
+go(0);
+</script></body></html>
