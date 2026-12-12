@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="zh"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>WJ-999 排故动画：READY Handler 后双 Shuttle 跑向洁净区</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font:14px/1.55 -apple-system,"PingFang SC",sans-serif;background:#f1f3f6;color:#1f2937}
+header{padding:10px 16px;background:#111827;color:#fff}header h1{margin:0;font-size:17px}header small{opacity:.7}
+.wrap{display:flex;flex-wrap:wrap;gap:12px;padding:12px;align-items:flex-start}
+.stage{flex:1 1 620px;background:#fff;border-radius:10px;box-shadow:0 1px 4px #0002;padding:6px;position:sticky;top:8px}
+.side{flex:0 0 400px;max-width:100%;display:flex;flex-direction:column;gap:10px}
+.card{background:#fff;border-radius:10px;box-shadow:0 1px 4px #0002;padding:12px}
+.tabs{display:flex;gap:4px;flex-wrap:wrap;padding:2px 4px 6px}.tabs span{padding:3px 10px;border-radius:14px;background:#e5e7eb;font-size:12px;cursor:pointer}.tabs span.on{background:#111827;color:#fff}
+.legend{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;padding:4px 8px}.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:4px;vertical-align:-2px}
+.phase{display:inline-block;font-size:11px;background:#e0e7ff;color:#3730a3;border-radius:4px;padding:0 6px;margin-right:6px}
+#ttl2{font-weight:700;font-size:15px}
+.sec{margin-top:8px;border-left:4px solid #cbd5e1;padding:2px 0 2px 8px}.sec b{display:block;font-size:12px;color:#475569}
+.sec.do{border-color:#2563eb}.sec.exp{border-color:#16a34a}.sec.meas{border-color:#dc2626;background:#fef2f2}.sec.cmd{border-color:#9333ea}.sec.why{border-color:#f59e0b}.sec.warn{border-color:#dc2626;background:#fee2e2;color:#7f1d1d;font-weight:600}
+.chip{display:inline-block;color:#fff;border-radius:10px;padding:0 8px;margin:2px 4px 2px 0;font-size:12px}
+code,.k{font-family:Menlo,monospace;background:#f3f4f6;border-radius:4px;padding:0 4px}.k{background:#ede9fe}
+table.m{border-collapse:collapse;width:100%;font-size:13px}table.m td{border:1px solid #fecaca;padding:2px 6px;vertical-align:top}table.m td:first-child{width:3.8em;color:#991b1b;font-weight:600;white-space:nowrap}
+.ctl{display:flex;gap:6px;flex-wrap:wrap}button{border:0;background:#2563eb;color:#fff;padding:6px 12px;border-radius:6px;font-size:13px;cursor:pointer}button.g{background:#6b7280}button.br{background:#b45309;display:block;margin:4px 0;text-align:left}
+.dots{display:flex;gap:4px;flex-wrap:wrap;margin-top:8px}.dots span{min-width:26px;height:22px;padding:0 4px;text-align:center;font-size:11px;line-height:22px;border-radius:5px;background:#e5e7eb;cursor:pointer}.dots span.on{background:#2563eb;color:#fff}
+svg text{font-family:inherit}.pulse{animation:p 1s infinite}@keyframes p{0%,100%{stroke-opacity:1;stroke-width:4}50%{stroke-opacity:.3;stroke-width:8}}
+.flow{stroke-dasharray:8 8;animation:fl 0.7s linear infinite}@keyframes fl{to{stroke-dashoffset:-16}}
+.src{font-size:11px;color:#6b7280;margin-top:8px}
+</style></head><body>
+<header><h1 id="ttl"></h1><small id="sub"></small></header>
+<div class="wrap"><div class="stage"><div class="tabs" id="tabs"></div>
+<svg id="svg" viewBox="0 0 900 600" width="100%"></svg>
+<div class="legend" id="legend"></div><div id="markList" style="padding:4px 8px"></div></div>
+<div class="side"><div class="card" id="panel"></div>
+<div class="card"><div class="ctl"><button id="prev" class="g">◀ 上一步</button><button id="play">▶ 自动播放</button><button id="next">下一步 ▶</button><button id="rst" class="g">重置</button></div><div class="dots" id="dots"></div></div></div></div>
+<script>
+// ===== 通用组件库（build.py 自动放在场景脚本之前）=====
+// 基础 SVG 元素：T 文字 / R 矩形 / CI 圆 / AR 箭头线；所有元素都可带 id，供 STEPS.where 圈选
+const T=(x,y,t,o={})=>`<text x="${x}" y="${y}" font-size="${o.s||14}" ${o.b?'font-weight="700"':''} fill="${o.f||'#111'}" text-anchor="${o.a||'start'}" ${o.id?`id="${o.id}"`:''}>${t}</text>`;
+const R=(x,y,w,h,o={})=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${o.r||6}" fill="${o.f||'#fff'}" stroke="${o.k||'#333'}" stroke-width="${o.w||2}" ${o.id?`id="${o.id}"`:''}/>`;
+const CI=(x,y,r,o={})=>`<circle cx="${x}" cy="${y}" r="${r}" fill="${o.f||'#fff'}" stroke="${o.k||'#222'}" stroke-width="2" ${o.id?`id="${o.id}"`:''}/>`;
+const AR=(x1,y1,x2,y2,o={})=>`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${o.k||'#444'}" stroke-width="3" ${o.id?`id="${o.id}"`:''} ${o.c?`class="${o.c}"`:''} marker-end="url(#ah)"/>`;
+const DEFS=`<defs><marker id="ah" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto"><path d="M0,0L8,4L0,8z" fill="#444"/></marker></defs>`;
+// ---- 通用器件（按需用，新设备直接组合）----
+// 拨码开关组：x,y 起点，n 个位，id 前缀 p → p1..pn；on 由 SC.render 里改 fill/位置
+const dip=(p,x,y,n,o={})=>R(x,y,n*22+16,60,{f:'#1f2937',k:'#111',id:p})+Array.from({length:n},(_,i)=>R(x+8+i*22,y+8,18,44,{f:'#e5e7eb',k:'#111',w:1,r:2,id:p+(i+1)})+T(x+17+i*22,y+75,i+1,{s:11,a:'middle'})).join('')+(o.label?T(x,y-6,o.label,{s:12,b:1}):'');
+// 电位器：圆 + 指针（SC.render 里按角度旋转 id=p+'Ptr'）
+const pot=(p,x,y,label)=>CI(x,y,18,{f:'#c4b5fd',id:p})+`<line id="${p}Ptr" x1="${x}" y1="${y}" x2="${x}" y2="${y-15}" stroke="#111" stroke-width="3" stroke-linecap="round"/>`+T(x,y+34,label,{s:11,a:'middle',b:1});
+// 测试点 / 针脚：小圆 + 标签
+const tp=(p,x,y,label)=>CI(x,y,7,{f:'#fca5a5',k:'#991b1b',id:p})+T(x+11,y+4,label,{s:11,b:1});
+// LED
+const led=(p,x,y,label)=>CI(x,y,8,{f:'#7f1d1d',id:p})+(label?T(x,y+22,label,{s:10,a:'middle'}):'');
+// 按键
+const key=(p,x,y,label,w=80)=>R(x,y,w,38,{f:'#e5e7eb',k:'#111',id:p})+T(x+w/2,y+25,label,{s:12,a:'middle',b:1});
+// 数码/液晶显示窗
+const lcd=(p,x,y,w,h,txt='')=>R(x,y,w,h,{f:'#0b1a0b',k:'#111',w:3,id:p})+T(x+14,y+h*0.68,txt,{s:Math.floor(h*0.45),f:'#4ade80',id:p+'T'});
+// 接插件：n 个针脚横排，id=p+序号
+const conn=(p,x,y,n,label)=>R(x,y,n*18+12,34,{f:'#374151',k:'#111',id:p})+Array.from({length:n},(_,i)=>CI(x+12+i*18,y+17,5,{f:'#fbbf24',k:'#111',id:p+(i+1)})).join('')+(label?T(x,y-6,label,{s:11,b:1}):'');
+// 继电器/阀（线圈+触点示意）
+const valve=(p,x,y,label)=>R(x,y,52,40,{f:'#bfdbfe',k:'#1e3a8a',id:p})+T(x+26,y+25,label||'V',{s:12,a:'middle',b:1});
+// 通用精密 DVM（红黑表笔孔 id=p+'JR'/p+'JB'，表笔线 p+'LeadR'/p+'LeadB'，读数 p+'DvmT'，档位 p+'DvmRT'）
+const dvm=(p,x,y)=>`${R(x,y,300,200,{f:'#374151',k:'#111',r:10})}${T(x+14,y+22,'精密 DVM 数字电压表',{b:1,f:'#fff'})}${R(x+16,y+34,268,58,{f:'#d9f99d',k:'#111'})}${T(x+270,y+80,'----',{s:36,a:'end',id:p+'DvmT'})}${R(x+16,y+104,150,30,{f:'#4b5563',k:'#fff',id:p+'DvmR'})}${T(x+91,y+124,'档位：—',{f:'#fff',a:'middle',s:12,id:p+'DvmRT'})}${CI(x+80,y+170,11,{f:'#dc2626',k:'#fff',id:p+'JR'})}${T(x+96,y+175,'+ 红',{f:'#fff',s:12})}${CI(x+190,y+170,11,{f:'#111',k:'#fff',id:p+'JB'})}${T(x+206,y+175,'− 黑',{f:'#fff',s:12})}<path id="${p}LeadR" d="" stroke="#dc2626" stroke-width="4" fill="none" opacity="0"/><path id="${p}LeadB" d="" stroke="#111" stroke-width="4" fill="none" opacity="0"/>`;
+
+// WJ-999 / WJ-996 排故动画：READY Handler 后两个 Shuttle 同时跑到最靠近洁净区的位置
+// 通用组件（T R CI AR DEFS dip pot tp led key lcd conn valve dvm）由 assets/lib.js 提供
+const META={
+  title:"WJ-999 排故动画：READY Handler 后双 Shuttle 跑向洁净区",
+  sub:"✋ 每步标出：要看哪、输什么命令、量哪根线/测试点，以及判据与分支"
+};
+
+// ---- 场景 1：搬运机俯视图（重绘自 Operation Manual Fig. 2-3 p.44）----
+const topSvg=DEFS
+ +T(450,24,'WJ-999 / WJ-996 晶圆搬运路径俯视图 · 重绘自 Operation Manual Fig. 2-3 (p.44)',{b:1,s:14,a:'middle'})
+ // 检修侧 / 炉体侧区域
+ +R(40,42,820,120,{f:'#fef3c7',k:'#d97706',r:8})
+ +T(55,62,'检修侧（Chase Side）· 炉体传送带 & 原点（Home）端',{b:1,s:13,f:'#92400e'})
+ // 炉体传送带
+ +R(195,78,510,56,{f:'#cbd5e1',k:'#334155',r:4,id:'furnaceBelt'})
+ +T(450,111,'炉体传送带 Conveyor Belt（进炉方向 →）',{b:1,s:13,a:'middle',f:'#1e293b'})
+ // 进料/出料传送辊（Home 位置）
+ +R(65,74,115,64,{f:'#dbeafe',k:'#1d4ed8',r:4,id:'loadRollers'})
+ +T(122,102,'Load Rollers',{b:1,s:11,a:'middle',f:'#1e3a8a'})
+ +T(122,118,'Home 原点端',{s:11,a:'middle',f:'#1d4ed8'})
+ +R(720,74,115,64,{f:'#dbeafe',k:'#1d4ed8',r:4,id:'unloadRollers'})
+ +T(777,102,'Unload Rollers',{b:1,s:11,a:'middle',f:'#1e3a8a'})
+ +T(777,118,'Home 原点端',{s:11,a:'middle',f:'#1d4ed8'})
+ // 左右两条 Shuttle 导轨
+ +R(95,142,54,230,{f:'#e2e8f0',k:'#475569',r:4,id:'loadTrack'})
+ +R(750,142,54,230,{f:'#e2e8f0',k:'#475569',r:4,id:'unloadTrack'})
+ // 原点开关位置标注
+ +CI(80,152,7,{f:'#f97316',k:'#9a3412',id:'swHlsDot'})
+ +T(45,172,'SW-HLS',{s:10,b:1,f:'#9a3412'})
+ +CI(820,152,7,{f:'#f97316',k:'#9a3412',id:'swHusDot'})
+ +T(810,172,'SW-HUS',{s:10,b:1,f:'#9a3412'})
+ // 中央直线传输与机械手
+ +R(220,210,460,82,{f:'#f1f5f9',k:'#64748b',r:6})
+ +T(450,245,'Linear Transfer System 直线传输与双机械手',{s:12,b:1,a:'middle',f:'#334155'})
+ +R(255,260,115,24,{f:'#e0e7ff',k:'#3730a3',r:4,id:'loadManip'})
+ +T(312,276,'Load 机械手',{s:11,a:'middle',f:'#312e81'})
+ +R(530,260,115,24,{f:'#e0e7ff',k:'#3730a3',r:4,id:'unloadManip'})
+ +T(587,276,'Unload 机械手',{s:11,a:'middle',f:'#312e81'})
+ // 洁净区侧区域
+ +R(40,330,820,115,{f:'#dcfce7',k:'#15803d',r:8,id:'cleanZone'})
+ +T(450,432,'洁净区侧（Cleanroom Side）· Load / Unload Station & 花篮位',{b:1,s:13,a:'middle',f:'#166534'})
+ // Load / Unload Station
+ +R(68,338,108,42,{f:'#bbf7d0',k:'#166534',r:4,id:'loadStation'})
+ +T(122,363,'Load Station',{b:1,s:11,a:'middle',f:'#14532d'})
+ +R(724,338,108,42,{f:'#bbf7d0',k:'#166534',r:4,id:'unloadStation'})
+ +T(778,363,'Unload Station',{b:1,s:11,a:'middle',f:'#14532d'})
+ // 花篮示意
+ +R(240,348,54,48,{f:'#fff',k:'#475569',r:4})+T(267,376,'Load',{s:10,a:'middle'})
+ +R(310,348,54,48,{f:'#fff',k:'#475569',r:4})+T(337,376,'Cass',{s:10,a:'middle'})
+ +R(536,348,54,48,{f:'#fff',k:'#475569',r:4})+T(563,376,'Unload',{s:10,a:'middle'})
+ +R(606,348,54,48,{f:'#fff',k:'#475569',r:4})+T(633,376,'Cass',{s:10,a:'middle'})
+ // 可移动的 Load Shuttle & Unload Shuttle（用 transform translate(0, y) 动画）
+ +`<g id="loadShuttle" transform="translate(0,0)">`
+   +R(86,156,72,40,{f:'#06b6d4',k:'#0e7490',w:2.5,r:6})
+   +T(122,174,'Load',{s:11,b:1,a:'middle',f:'#fff'})
+   +T(122,188,'Shuttle',{s:11,b:1,a:'middle',f:'#fff'})
+ +`</g>`
+ +`<g id="unloadShuttle" transform="translate(0,0)">`
+   +R(741,156,72,40,{f:'#06b6d4',k:'#0e7490',w:2.5,r:6})
+   +T(777,174,'Unload',{s:11,b:1,a:'middle',f:'#fff'})
+   +T(777,188,'Shuttle',{s:11,b:1,a:'middle',f:'#fff'})
+ +`</g>`
+ // 状态横幅
+ +R(220,168,460,32,{f:'#0f172a',k:'#334155',r:6,id:'topBanner'})
+ +T(450,189,'准备就绪',{s:13,b:1,a:'middle',f:'#fde047',id:'topBannerT'});
+
+// ---- 场景 2：RMCS 监视屏 / Terminal Mode ----
+const termSvg=DEFS
+ +T(450,24,'PC 控制台：RMCS 报警监视 & Terminal Mode 终端诊断（WJ-996 Manual 6.3.1 / 6.4.1）',{b:1,s:14,a:'middle'})
+ // 左侧 RMCS 状态与报警窗
+ +R(36,44,320,380,{f:'#1e293b',k:'#0f172a',r:10})
+ +T(54,68,'RMCS MONITORS / HANDLER',{b:1,s:13,f:'#93c5fd'})
+ +R(52,82,288,52,{f:'#0f172a',k:'#475569',r:6,id:'rmcsStatus'})
+ +T(64,104,'Load Status:',{s:12,f:'#94a3b8'})
+ +T(165,104,'PAUSED',{s:14,b:1,f:'#4ade80',id:'rmcsStatusT'})
+ +T(64,124,'Wafers in Process: 0',{s:11,f:'#cbd5e1'})
+ +R(52,148,288,108,{f:'#450a0a',k:'#dc2626',w:2.5,r:6,id:'rmcsAlarm'})
+ +T(64,170,'HANDLER ALARMS 报警窗',{b:1,s:12,f:'#fca5a5'})
+ +T(64,196,'—',{s:12,b:1,f:'#fef08a',id:'rmcsAlarmL1'})
+ +T(64,218,'—',{s:12,b:1,f:'#fef08a',id:'rmcsAlarmL2'})
+ +T(64,240,'—',{s:11,f:'#fecaca',id:'rmcsAlarmL3'})
+ // 机械手控制器 LED 显示
+ +R(52,272,288,132,{f:'#334155',k:'#64748b',r:8,id:'manipLedBox'})
+ +T(64,294,'机械手控制器 LED（洁净区侧 · OP Fig. 4-2）',{s:11,b:1,f:'#e2e8f0'})
+ +lcd('mLedL',68,312,110,58,'1--')
+ +T(123,388,'Load 控制器',{s:11,a:'middle',f:'#cbd5e1'})
+ +lcd('mLedU',210,312,110,58,'1--')
+ +T(265,388,'Unload 控制器',{s:11,a:'middle',f:'#cbd5e1'})
+ // 右侧 Terminal Mode 终端窗口
+ +R(378,44,486,380,{f:'#090d16',k:'#334155',r:10,id:'termWin'})
+ +T(396,68,'TERMINAL MODE（终端调试模式 · 04 指令集）',{b:1,s:13,f:'#38bdf8'})
+ +T(396,102,'> ',{s:13,f:'#4ade80',id:'tLine1'})
+ +T(396,128,'',{s:13,f:'#e2e8f0',id:'tLine2'})
+ +T(396,154,'',{s:13,f:'#4ade80',id:'tLine3'})
+ +T(396,180,'',{s:13,f:'#fde047',id:'tLine4'})
+ +T(396,206,'',{s:13,f:'#e2e8f0',id:'tLine5'})
+ +T(396,232,'',{s:13,f:'#38bdf8',id:'tLine6'})
+ // GETIO 6 位解析条
+ +R(396,262,450,142,{f:'#111827',k:'#475569',r:8,id:'getioBox'})
+ +T(410,284,'04 GETIO 6 返回字节解析（从左到右：Bit 7 → Bit 0）',{s:12,b:1,f:'#f8fafc'})
+ +R(410,300,52,44,{f:'#1e3a8a',k:'#60a5fa',r:4,id:'bit7Box'})+T(436,318,'Bit 7',{s:10,a:'middle',f:'#93c5fd'})+T(436,337,'?',{s:16,b:1,a:'middle',f:'#fff',id:'bit7Val'})
+ +R(466,300,48,44,{f:'#1f2937',k:'#4b5563',r:4})+T(490,318,'Bit 6',{s:10,a:'middle',f:'#9ca3af'})+T(490,337,'x',{s:14,a:'middle',f:'#9ca3af'})
+ +R(518,300,48,44,{f:'#1f2937',k:'#4b5563',r:4})+T(542,318,'Bit 5',{s:10,a:'middle',f:'#9ca3af'})+T(542,337,'x',{s:14,a:'middle',f:'#9ca3af'})
+ +R(570,300,48,44,{f:'#1f2937',k:'#4b5563',r:4})+T(594,318,'Bit 4',{s:10,a:'middle',f:'#9ca3af'})+T(594,337,'x',{s:14,a:'middle',f:'#9ca3af'})
+ +R(622,300,52,44,{f:'#1e3a8a',k:'#60a5fa',r:4,id:'bit3Box'})+T(648,318,'Bit 3',{s:10,a:'middle',f:'#93c5fd'})+T(648,337,'?',{s:16,b:1,a:'middle',f:'#fff',id:'bit3Val'})
+ +R(678,300,48,44,{f:'#1f2937',k:'#4b5563',r:4})+T(702,318,'Bit 2',{s:10,a:'middle',f:'#9ca3af'})+T(702,337,'x',{s:14,a:'middle',f:'#9ca3af'})
+ +R(730,300,48,44,{f:'#1f2937',k:'#4b5563',r:4})+T(754,318,'Bit 1',{s:10,a:'middle',f:'#9ca3af'})+T(754,337,'x',{s:14,a:'middle',f:'#9ca3af'})
+ +R(782,300,48,44,{f:'#1f2937',k:'#4b5563',r:4})+T(806,318,'Bit 0',{s:10,a:'middle',f:'#9ca3af'})+T(806,337,'x',{s:14,a:'middle',f:'#9ca3af'})
+ +T(410,366,'Bit 7 = Unload Shuttle Home (SW-HUS)   |   Bit 3 = Load Shuttle Home (SW-HLS)',{s:11,b:1,f:'#fbbf24'})
+ +T(410,388,'判据：手拨原点开关时，对应 Bit 必须在 0 / 1 之间切换',{s:11,f:'#cbd5e1'});
+
+// ---- 场景 3：Handler STD Bus 卡笼与共用链路图（重绘自 WJ-996 Schematic Sheet 2）----
+const cageSvg=DEFS
+ +T(450,22,'Handler STD Bus 卡笼与双梭车共用节点 · 重绘自 WJ-996 Schematic Sheet 2 (940310)',{b:1,s:13,a:'middle'})
+ // 卡笼背板外框
+ +R(40,38,820,175,{f:'#f8fafc',k:'#334155',w:2.5,r:8})
+ +T(52,58,'HANDLER CARD CAGE (STD BUS 16-Slot)  |  背板电源：Pin 1-2 +5V / Pin 55 +12V / Pin 56 -12V',{b:1,s:11,f:'#475569'})
+ // H5 电源端子
+ +R(52,72,102,126,{f:'#fef2f2',k:'#b91c1c',r:6,id:'h5Block'})
+ +T(103,90,'H5 电源输入',{b:1,s:11,a:'middle',f:'#991b1b'})
+ +T(60,110,'1-2: +5V (510)',{s:10,f:'#7f1d1d'})
+ +T(60,128,'3-4: GND (511)',{s:10,f:'#7f1d1d'})
+ +T(60,146,'6: -12V (506)',{s:10,b:1,f:'#b91c1c'})
+ +T(60,164,'7: +12V (513)',{s:10,b:1,f:'#b91c1c'})
+ +T(60,182,'8: AUX GND',{s:10,f:'#7f1d1d'})
+ // Slot 5 AUX I/O Card (共因 B & D)
+ +R(178,72,172,126,{f:'#ffedd5',k:'#c2410c',w:2.5,r:6,id:'slotAuxIo'})
+ +T(264,90,'Slot 5: AUX I/O 卡',{b:1,s:12,a:'middle',f:'#9a3412'})
+ +T(264,106,'P/N 901034（共用原点+DIP）',{s:10,a:'middle',f:'#c2410c'})
+ +R(192,116,56,28,{f:'#fdba74',k:'#9a3412',r:4,id:'auxP3P4'})
+ +T(220,134,'P3 / P4',{b:1,s:11,a:'middle',f:'#7c2d12'})
+ +R(260,116,78,28,{f:'#1f2937',k:'#111',r:4,id:'auxDip'})
+ +T(299,134,'DIP 开关',{b:1,s:10,a:'middle',f:'#fde047'})
+ +T(264,166,'直接接收双原点开关',{s:10,a:'middle',f:'#7c2d12'})
+ +T(264,182,'+ 设定硬件配置/备用坐标',{s:10,a:'middle',f:'#7c2d12'})
+ // Slot 6 CPU
+ +R(368,72,96,126,{f:'#e2e8f0',k:'#475569',r:6,id:'slotCpu'})
+ +T(416,126,'Slot 6',{b:1,s:11,a:'middle'})
+ +T(416,144,'CPU 卡',{b:1,s:12,a:'middle'})
+ // Slot 10 SERVO #1 (Load Shuttle + Load Conv)
+ +R(484,72,166,126,{f:'#dbeafe',k:'#1d4ed8',w:2,r:6,id:'slotServo1'})
+ +T(567,90,'Slot 10: SERVO #1',{b:1,s:12,a:'middle',f:'#1e3a8a'})
+ +T(567,106,'P/N 980759（Load 端）',{s:10,a:'middle',f:'#1d4ed8'})
+ +R(498,118,62,28,{f:'#bfdbfe',k:'#1e40af',r:4,id:'s1J2J5'})+T(529,136,'J2/J5 LS',{s:10,b:1,a:'middle',f:'#1e3a8a'})
+ +R(572,118,62,28,{f:'#eff6ff',k:'#1e40af',r:4})+T(603,136,'J3/J6 LC',{s:10,a:'middle',f:'#1e3a8a'})
+ +T(567,172,'控制 Load Shuttle / Conv',{s:10,a:'middle',f:'#1e3a8a'})
+ // Slot 12 SERVO #2 (Unload Shuttle + Unload Conv)
+ +R(668,72,174,126,{f:'#dbeafe',k:'#1d4ed8',w:2,r:6,id:'slotServo2'})
+ +T(755,90,'Slot 12: SERVO #2',{b:1,s:12,a:'middle',f:'#1e3a8a'})
+ +T(755,106,'P/N 980759（Unload 端）',{s:10,a:'middle',f:'#1d4ed8'})
+ +R(682,118,64,28,{f:'#bfdbfe',k:'#1e40af',r:4,id:'s2J2J5'})+T(714,136,'J2/J5 US',{s:10,b:1,a:'middle',f:'#1e3a8a'})
+ +R(758,118,66,28,{f:'#eff6ff',k:'#1e40af',r:4})+T(791,136,'J3/J6 UC',{s:10,a:'middle',f:'#1e3a8a'})
+ +T(755,172,'控制 Unload Shuttle / Conv',{s:10,a:'middle',f:'#1e3a8a'})
+ // 下方左：3TB 与双原点开关汇入 P3/P4
+ +R(40,260,340,156,{f:'#fff7ed',k:'#ea580c',r:8})
+ +T(54,282,'共用节点②：双梭车原点开关回路（非光耦直连）',{b:1,s:12,f:'#9a3412'})
+ +R(56,298,142,44,{f:'#fff',k:'#c2410c',r:5})+T(127,316,'Load SW-HLS (N/C)',{b:1,s:10,a:'middle'})+T(127,332,'(LB)1-2: 575 RED/BLK',{s:9,a:'middle',f:'#7c2d12'})
+ +R(56,356,142,44,{f:'#fff',k:'#c2410c',r:5})+T(127,374,'Unload SW-HUS (N/C)',{b:1,s:10,a:'middle'})+T(127,390,'(UA)11-12: 523 RED/BLK',{s:9,a:'middle',f:'#7c2d12'})
+ +R(226,314,68,70,{f:'#fed7aa',k:'#9a3412',r:5,id:'tb3Block'})+T(260,345,'3TB',{b:1,s:13,a:'middle',f:'#7c2d12'})+T(260,363,'端子排',{s:10,a:'middle',f:'#7c2d12'})
+ +AR(198,320,226,336,{k:'#c2410c'})+AR(198,378,226,364,{k:'#c2410c'})
+ +`<path d="M260,314 L260,235 L220,235 L220,144" fill="none" stroke="#c2410c" stroke-width="3" marker-end="url(#ah)"/>`
+ +T(268,248,'2 RBN BLU/VIO → P3/P4',{s:10,b:1,f:'#9a3412'})
+ // 下方右：ENCODER SPLITTER 977049（共因 A）
+ +R(420,260,440,156,{f:'#eff6ff',k:'#2563eb',w:2.5,r:8,id:'encSplitter'})
+ +T(436,282,'共用节点①：ENCODER SPLITTER 977049（手册 P/N 977050）',{b:1,s:12,f:'#1e40af'})
+ +R(442,302,165,94,{f:'#dbeafe',k:'#1d4ed8',r:6})
+ +T(524,322,'1: LS ENCODER (5 RBN)',{s:10,b:1,a:'middle',f:'#1e3a8a'})
+ +T(524,340,'2: LC ENCODER (5 RBN)',{s:10,a:'middle',f:'#334155'})
+ +T(524,358,'3: US ENCODER (5 RBN)',{s:10,b:1,a:'middle',f:'#1e3a8a'})
+ +T(524,376,'4: UC ENCODER (5 RBN)',{s:10,a:'middle',f:'#334155'})
+ +AR(607,328,676,328,{k:'#1d4ed8'})+R(678,304,162,40,{f:'#fff',k:'#1d4ed8',r:5})+T(759,322,'40-20 (R) 10 RBN LOAD',{s:10,b:1,a:'middle'})+T(759,336,'→ Sht 7 Driver 976569',{s:9,a:'middle',f:'#475569'})
+ +AR(607,368,676,368,{k:'#1d4ed8'})+R(678,354,162,40,{f:'#fff',k:'#1d4ed8',r:5})+T(759,372,'21-1 (T) 10 RBN UNLOAD',{s:10,b:1,a:'middle'})+T(759,386,'→ Sht 8 Driver 976569',{s:9,a:'middle',f:'#475569'})
+ +`<path d="M529,146 L529,260" fill="none" stroke="#2563eb" stroke-width="2.5" marker-end="url(#ah)"/>`
+ +`<path d="M714,146 L714,230 L560,230 L560,260" fill="none" stroke="#2563eb" stroke-width="2.5" marker-end="url(#ah)"/>`;
+
+// ---- 场景 4：Handler 电源 1PS / H5 测量图（重绘自 WJ-996 Schematic Sheet 1 & 2）----
+const psuSvg=DEFS
+ +T(450,24,'Handler 控制电源 1PS (SPL130-4101P) & 卡笼 H5 测量点 · WJ-996 Schematic Sht 1-2',{b:1,s:13,a:'middle'})
+ // 左侧 1PS 与断路器
+ +R(44,50,210,350,{f:'#f8fafc',k:'#334155',r:8})
+ +T(149,74,'Handler Drawer 电源箱',{b:1,s:13,a:'middle'})
+ +R(64,90,170,44,{f:'#fef3c7',k:'#d97706',r:6,id:'cb1Box'})
+ +T(149,110,'1CB 3A (控制电源 1PS/3PS)',{b:1,s:10,a:'middle',f:'#92400e'})
+ +T(149,126,'2CB 5A (电机电源 2PS 24V)',{s:10,a:'middle',f:'#92400e'})
+ +R(64,152,170,228,{f:'#e0f2fe',k:'#0369a1',r:6,id:'psu1ps'})
+ +T(149,174,'1PS: SPL130-4101P',{b:1,s:12,a:'middle',f:'#0c4a6e'})
+ +T(76,202,'Pin 1-2: +5V (510 VIO)',{s:11,f:'#0c4a6e'})
+ +T(76,226,'Pin 3-4: +5/ GND (511 BRN)',{s:11,f:'#0c4a6e'})
+ +T(76,250,'Pin 5-6: +24V (504/505)',{s:11,f:'#0c4a6e'})
+ +T(76,274,'Pin 7: +12V (513 VIO)',{s:11,b:1,f:'#b91c1c'})
+ +T(76,298,'Pin 8: -12V (506 VIO)',{s:11,b:1,f:'#b91c1c'})
+ +T(76,326,'Pin 9: PWR FAIL (30 BLU)',{s:10,f:'#475569'})
+ +T(76,346,'→ 驱动 1CR 允许 2PS 24V',{s:10,f:'#475569'})
+ // 中间 H5 测试点排
+ +R(288,78,210,290,{f:'#fff',k:'#334155',r:8})
+ +T(393,102,'STD Bus 卡笼 H5 排针',{b:1,s:12,a:'middle'})
+ +tp('h5P1',314,138,'H5-1: +5V (510 VIO)')
+ +tp('h5P3',314,186,'H5-3: LOGIC GND (511)')
+ +tp('h5P7',314,242,'H5-7: +12V (513 VIO)')
+ +tp('h5P6',314,296,'H5-6: -12V (506 VIO)')
+ +tp('h5P8',314,340,'H5-8: AUX GND (511)')
+ +AR(234,200,288,138,{k:'#0369a1'})+AR(234,270,288,242,{k:'#dc2626'})+AR(234,294,288,296,{k:'#dc2626'})
+ // 右侧 DVM
+ +dvm('p',548,108);
+
+// ---- 场景 5：原点开关（N/C）本体通断与 P3/P4 测量图（重绘自 Sheet 7 & 8）----
+const swSvg=DEFS
+ +T(450,24,'Shuttle 原点开关（常闭 N/C）通断测量 · WJ-996 Schematic Sht 7 & Sht 8',{b:1,s:13,a:'middle'})
+ // Load SW-HLS
+ +R(44,54,430,152,{f:'#fff7ed',k:'#c2410c',r:8,id:'swLoadCard'})
+ +T(60,78,'Load Shuttle 原点开关 SW-HLS（Sheet 7 · Load Motor Side）',{b:1,s:12,f:'#9a3412'})
+ +R(64,96,120,86,{f:'#fef3c7',k:'#9a3412',r:6})+T(124,116,'(LB) D-Conn',{b:1,s:11,a:'middle'})+T(124,138,'Pin 1: 575 RED',{s:10,a:'middle'})+T(124,158,'Pin 2: 575 BLK',{s:10,a:'middle'})
+ +tp('swLb1',212,126,'LB-1 (575 RED)')
+ +tp('swLb2',212,166,'LB-2 (575 BLK)')
+ +R(338,104,116,74,{f:'#fff',k:'#ea580c',r:6,id:'swHlsMech'})
+ +T(396,128,'SW-HLS (N/C)',{b:1,s:11,a:'middle',f:'#9a3412'})
+ +T(396,148,'未触发: 闭合 ≈0Ω',{s:10,a:'middle',f:'#15803d'})
+ +T(396,164,'触发时: 断开 OL',{s:10,a:'middle',f:'#b91c1c'})
+ // Unload SW-HUS
+ +R(44,230,430,152,{f:'#fff7ed',k:'#c2410c',r:8,id:'swUnloadCard'})
+ +T(60,254,'Unload Shuttle 原点开关 SW-HUS（Sheet 8 · Unload Shuttle Side）',{b:1,s:12,f:'#9a3412'})
+ +R(64,272,120,86,{f:'#fef3c7',k:'#9a3412',r:6})+T(124,292,'(UA) D-Conn',{b:1,s:11,a:'middle'})+T(124,314,'Pin 11: 523 RED',{s:10,a:'middle'})+T(124,334,'Pin 12: 523 BLK',{s:10,a:'middle'})
+ +tp('swUa11',212,302,'UA-11 (523 RED)')
+ +tp('swUa12',212,342,'UA-12 (523 BLK)')
+ +R(338,280,116,74,{f:'#fff',k:'#ea580c',r:6,id:'swHusMech'})
+ +T(396,304,'SW-HUS (N/C)',{b:1,s:11,a:'middle',f:'#9a3412'})
+ +T(396,324,'未触发: 闭合 ≈0Ω',{s:10,a:'middle',f:'#15803d'})
+ +T(396,340,'触发时: 断开 OL',{s:10,a:'middle',f:'#b91c1c'})
+ // 右侧 DVM
+ +dvm('s',548,108);
+
+const SCENES={
+  top:{name:"① 搬运机俯视",svg:topSvg},
+  term:{name:"② 终端/报警屏",svg:termSvg},
+  cage:{name:"③ 卡笼共用链路",svg:cageSvg},
+  psu:{name:"④ 1PS/H5 电源",svg:psuSvg},
+  sw:{name:"⑤ 原点开关测量",svg:swSvg}
+};
+
+// ---- 状态管理与渲染 ----
+const q=id=>document.getElementById(id);
+const SC={
+  init:()=>({
+    scene:"top",
+    lsY:0, usY:0, banner:"等待指令...",
+    rmcsStatus:"PAUSED", rmcsAlarm1:"—", rmcsAlarm2:"—", rmcsAlarm3:"",
+    mLedL:"1--", mLedU:"1--",
+    tLines:["","","","","",""], bit7:"?", bit3:"?",
+    pDvm:"----", pRng:"", pRed:null, pBlk:null,
+    sDvm:"----", sRng:"", sRed:null, sBlk:null
+  }),
+  render(S){
+    // Scene 1
+    if(q("loadShuttle")) q("loadShuttle").setAttribute("transform",`translate(0,${S.lsY})`);
+    if(q("unloadShuttle")) q("unloadShuttle").setAttribute("transform",`translate(0,${S.usY})`);
+    if(q("topBannerT")) q("topBannerT").textContent=S.banner;
+    // Scene 2
+    if(q("rmcsStatusT")) q("rmcsStatusT").textContent=S.rmcsStatus;
+    if(q("rmcsAlarmL1")) q("rmcsAlarmL1").textContent=S.rmcsAlarm1;
+    if(q("rmcsAlarmL2")) q("rmcsAlarmL2").textContent=S.rmcsAlarm2;
+    if(q("rmcsAlarmL3")) q("rmcsAlarmL3").textContent=S.rmcsAlarm3;
+    if(q("mLedLT")) q("mLedLT").textContent=S.mLedL;
+    if(q("mLedUT")) q("mLedUT").textContent=S.mLedU;
+    for(let i=0;i<6;i++){
+      const el=q("tLine"+(i+1));
+      if(el) el.textContent=S.tLines[i]||"";
+    }
+    if(q("bit7Val")) q("bit7Val").textContent=S.bit7;
+    if(q("bit3Val")) q("bit3Val").textContent=S.bit3;
+    // Scene 4 DVM
+    if(q("pDvmT")) q("pDvmT").textContent=S.pDvm;
+    if(q("pDvmRT")) q("pDvmRT").textContent=S.pRng||"档位：—";
+    if(q("pLeadR")) lead("pLeadR","pJR",S.pRed);
+    if(q("pLeadB")) lead("pLeadB","pJB",S.pBlk);
+    // Scene 5 DVM
+    if(q("sDvmT")) q("sDvmT").textContent=S.sDvm;
+    if(q("sDvmRT")) q("sDvmRT").textContent=S.sRng||"档位：—";
+    if(q("sLeadR")) lead("sLeadR","sJR",S.sRed);
+    if(q("sLeadB")) lead("sLeadB","sJB",S.sBlk);
+  }
+};
+
+// ---- 排故步骤（12步，含完整分支）----
+const STEPS=[
+// 0
+{phase:"现象",scene:"top",t:"确认故障现象：双 Shuttle 同时跑向洁净区最外侧",
+ where:[{id:"loadShuttle",t:"part",l:"Load Shuttle：跑向洁净区"},{id:"unloadShuttle",t:"part",l:"Unload Shuttle：同时跑向洁净区"},{id:"loadRollers",t:"part",l:"正常 Home 在炉体传送辊侧"}],
+ do:["确认晶圆已全部清空（Wafers in Process = 0）。","观察执行 I - READY Handler 时两个 Shuttle 的速度、声音和最终停止位置：是高速猛撞止挡，还是低速平稳停在洁净区侧固定位？"],
+ expect:["正常轨迹：两梭车先回炉体/传送辊侧原点（Home），再移到 READY 位。","异常现象：两梭车同时朝相反的洁净区（Station）方向一直跑到最外侧。"],
+ measure:{pt:"目视运动速度与终位",pass:"先回传送辊 Home → 再进 READY → 无报警",fail:"双梭车同时冲/跑到洁净区最外侧"},
+ why:"Load 与 Unload Shuttle 分属两张独立伺服卡（Slot 10 SERVO #1 / Slot 12 SERVO #2）和两个独立伺服放大器，两台同时出同向故障，必然指向「共用节点」：编码器分配器 977049、AUX I/O 卡（Slot 5）、卡笼 ±12V/+5V 电源，或公共配置/DIP 开关。",
+ warn:"排查期间随时确保手边可拍下急停（EMO），禁止把手伸入 Shuttle 丝杠与晶圆叉运动范围内。",
+ anim(S){
+   S.lsY=0;S.usY=0;S.banner="发送 I - READY Handler → 双 Shuttle 异常跑向洁净区！";
+   anim(t=>{S.lsY=Math.round(170*t);S.usY=Math.round(170*t)},1400);
+ },
+ branches:[
+   {l:"速度快 / 撞止挡 / 报 SHUTTLE TIMEOUT → 查报警与最小实验",go:1},
+   {l:"动作平缓、无报警、每次停在同一洁净区位置 → 查 DIP 与参数",go:10}
+ ],
+ src:"WJ-TEOS999_999R Operation Manual p.44 (Fig. 2-3)；WJ-996 Manual 3.3.3.1 (I - READY Handler)"},
+
+// 1
+{phase:"观察",scene:"term",t:"看 RMCS 报警窗与机械手 LED，进 Terminal Mode 查 04 STATUS",
+ where:[{id:"rmcsAlarm",t:"disp",l:"报警窗：是否双双报 SHUTTLE TIMEOUT"},{id:"manipLedBox",t:"disp",l:"机械手 LED：未完成时不会变 005"},{id:"termWin",t:"disp",l:"终端输入 04 STATUS"}],
+ cmd:[{k:"04 FR",t:"复位当前故障"},{k:"04 STATUS",t:"读取搬运机状态与故障列表"}],
+ do:["记录 PC 上是否同时出现 LOAD SHUTTLE TIMEOUT 与 UNLOAD SHUTTLE TIMEOUT。","观察洁净区侧两台机械手控制器 LED（正常回零就绪为 005）。","顺带观察 Load/Unload 传送带辊（LC/UC）在空闲时是否静止（若连传送带辊也自己乱转或漂移，高度指向卡笼 ±12V 电源）。"],
+ expect:["仅双梭车超时、机械手未复位到 005 → 先做 04 GETIO 6 最小实验。","传送带辊/直线传输也同时漂移或单向狂转 → 直接测 1PS / H5 电源。"],
+ measure:{pt:"RMCS 报警窗 + 04 STATUS + 传送辊空闲状态",pass:"无报错、传送辊静止",fail:"双 SHUTTLE TIMEOUT 或多轴同时漂移"},
+ why:"先通过多轴连带现象和状态字，把『±12V 共用模拟电源故障』与『原点/编码器故障』快速分开。",
+ set:{rmcsStatus:"FAULT",rmcsAlarm1:"LOAD SHUTTLE TIMEOUT",rmcsAlarm2:"UNLOAD SHUTTLE TIMEOUT",rmcsAlarm3:"Shuttle failed to home",mLedL:"1--",mLedU:"1--",
+      tLines:["> 04 STATUS","FAIL: LOAD SHUTTLE TIMEOUT","FAIL: UNLOAD SHUTTLE TIMEOUT","(等待下一步：04 GETIO 6 读原点开关)","",""]},
+ branches:[
+   {l:"仅双梭车异常（传送带辊静止）→ 最小实验①：04 GETIO 6",go:2},
+   {l:"传送带辊/直线传输也异常漂移 → 优先测卡笼 ±12V/+5V 电源",go:6}
+ ],
+ src:"WJ-TEOS999_999R Operation Manual p.85-86；Maintenance Manual p.306 (3.2.7)；WJ-996 Manual 6.3.1"},
+
+// 2
+{phase:"最小实验",scene:"term",t:"最小实验①：输入 04 GETIO 6，边读边手拨两个原点开关",
+ where:[{id:"termWin",t:"disp",l:"终端输入 04 GETIO 6"},{id:"bit7Box",t:"disp",l:"Bit 7 = Unload 原点开关"},{id:"bit3Box",t:"disp",l:"Bit 3 = Load 原点开关"}],
+ cmd:[{k:"04 GETIO 6",t:"读取 Shuttle 原点开关字节（也可简写 04 G 6）"}],
+ do:["保持在 Terminal Mode，反复输入 04 GETIO 6 <Enter>。","同时请配合人员（断电机电源或安全停机状态下）手动反复触发 Load 原点开关（SW-HLS）与 Unload 原点开关（SW-HUS）。","观察返回 8 位字节中的 Bit 7（最左，Unload）与 Bit 3（右数第 4 位，Load）是否在 0 与 1 之间切换。"],
+ expect:["原点回路正常：拨动 SW-HLS 时 Bit 3 翻转，拨动 SW-HUS 时 Bit 7 翻转。","原点共用链路/AUX I/O 异常：两个位同时死锁不动（全 0 或全 1）。"],
+ measure:{pt:"04 GETIO 6 返回字节 Bit 7 & Bit 3",pass:"随开关触发在 0 / 1 间稳定翻转",fail:"拨动开关时 Bit 7 和 Bit 3 均无变化"},
+ why:"这是区分「假设 B（原点开关/AUX I/O 卡）」与「假设 A/C（编码器飞车/±12V 电源）」最快的零拆机实验，30 秒就能排除一半方向。",
+ warn:"手动拨动梭车原点开关前，务必确认 Handler 已 STOP（必要时断开 2CB 电机电源），防止梭车突然启动伤手。",
+ anim(S){
+   S.tLines=["> 04 GETIO 6","RESP: 0xxx0xxx  (未触发)","(手动拨动 SW-HLS / SW-HUS...)","","> 04 GETIO 6","若正常：Bit 7 与 Bit 3 应翻转；若故障：保持不变"];
+   S.bit7="0";S.bit3="0";
+   later(1100,()=>{S.bit7="1";S.bit3="1";SC.render(S)});
+   later(2100,()=>{S.bit7="0";S.bit3="0";SC.render(S)});
+ },
+ branches:[
+   {l:"Bit 7 和 Bit 3 都不翻转（锁死）→ 查 AUX I/O 卡与原点回路",go:3},
+   {l:"Bit 7 和 Bit 3 都能正常翻转 → 排除原点回路，查电源与编码器",go:6}
+ ],
+ src:"WJ-996 Manual 6.3.1.4 & 6.4.1 (Module #6: Load Bit 3, Unload Bit 7)"},
+
+// 3
+{phase:"隔离",scene:"cage",t:"检查 Slot 5 AUX I/O 卡 P3/P4 排线与 3TB 端子排",
+ where:[{id:"slotAuxIo",t:"part",l:"Slot 5：AUX I/O 卡"},{id:"auxP3P4",t:"tp",l:"P3 / P4 排线插头"},{id:"tb3Block",t:"tp",l:"3TB 原点开关端子排"}],
+ do:["先按规范关闭 Handler 电源（CONTROLS → SWITCH PANEL → HANDLER POWER OFF）。","检查 STD Bus 卡笼 Slot 5 的 AUX I/O 卡是否完全插到位、金手指有无氧化。","重点检查 P3/P4 上的两条 2 芯蓝紫排线（BLU/VIO）以及 3TB 端子排上的 575 RED/BLK（Load）和 523 RED/BLK（Unload）是否松脱。","重新插紧并上电后，再执行 04 GETIO 6 复测。"],
+ expect:["若仅是 P3/P4 或板卡松脱：插紧后 Bit 3 / Bit 7 立即恢复随开关翻转。","若仍锁死不动：进入下一步用万用表分段测开关本体与 P3/P4 输入。"],
+ measure:{pt:"Slot 5 插槽 + P3/P4 + 3TB 接线",pass:"插紧后 04 GETIO 6 恢复翻转",fail:"插紧后仍无翻转"},
+ why:"两个梭车的原点开关都不经过光耦 I/O 板，而是经 3TB 直接进 Slot 5 AUX I/O 卡的 P3/P4；该卡松动或共地/插头异常会让两路原点信号同时失效。",
+ warn:"插拔 STD Bus 板卡或 P3/P4 排线前必须关闭 Handler 电源并确认断电，禁止带电热插拔。",
+ branches:[
+   {l:"插紧后 04 GETIO 6 恢复正常 → 执行上电验证",go:11},
+   {l:"插紧后仍无翻转 → 用 DVM 测开关本体与 P3/P4",go:4}
+ ],
+ src:"WJ-TEOS999_999R Operation Manual p.63, p.209；WJ-996 Electrical Schematic Sht 2"},
+
+// 4
+{phase:"测量",scene:"sw",t:"DVM 测原点开关（N/C）本体通断，再测 AUX I/O 卡 P3/P4 入口",
+ where:[{id:"swLb1",t:"tp",l:"LB-1 (575 RED)"},{id:"swLb2",t:"tp",l:"LB-2 (575 BLK)"},{id:"swUa11",t:"tp",l:"UA-11 (523 RED)"},{id:"sDvmR",t:"dvm",l:"DVM 电阻/通断档"}],
+ do:["断电拔下 Load 端 (LB) 或 Unload 端 (UA) 连接器，DVM 打到 Ω/通断档。","测 Load 开关：(LB) Pin 1 (575 RED) 对 Pin 2 (575 BLK)；测 Unload 开关：(UA) Pin 11 (523 RED) 对 Pin 12 (523 BLK)。","未压下时 N/C 触点应导通（≈ 0 Ω），手动压下开关时应断开（OL）。","若开关本体正常，插回连接器，在 AUX I/O 卡 P3/P4 排线插头端复测同样通断变化。"],
+ expect:["开关本体正常且通断变化已传到 P3/P4，但 04 GETIO 6 读不到 → AUX I/O 卡损坏。","开关本体无变化 → 开关损坏；开关好但 P3/P4 测不到 → 中间线束/3TB 断路。"],
+ measure:{pt:"(LB)1-2 / (UA)11-12 及 P3/P4 端",mode:"Ω / 通断档",pass:"未压 ≈0Ω，压下 OL（常闭 N/C 正常）",fail:"常开 OL 或常闭不跳变"},
+ why:"手册 6.3.1.4 明确规定：先用 VOM 测常闭（N/C）开关本体，再在 AUX I/O 卡 P3/P4 入口分界，一刀切开『外围开关/线束』与『AUX I/O 卡本体』。",
+ warn:"测电阻/通断必须在 Handler 完全断电状态下进行，避免损坏万用表或板卡。",
+ anim(S){
+   S.sRed="swLb1";S.sBlk="swLb2";S.sRng="档位：Ω (通断)";S.sDvm="0.2 Ω";
+   later(1200,()=>{S.sDvm="OL";SC.render(S)});
+   later(2200,()=>{S.sDvm="0.2 Ω";SC.render(S)});
+ },
+ branches:[
+   {l:"开关和线束正常（信号已到 P3/P4）→ 更换 AUX I/O 卡",go:5},
+   {l:"开关本体损坏或中间线束断路 → 更换开关/修复线束后验证",go:11}
+ ],
+ src:"WJ-996 Manual 6.3.1.4；WJ-996 Electrical Schematic Sht 7 (SW-HLS) & Sht 8 (SW-HUS)"},
+
+// 5
+{phase:"处置",scene:"cage",t:"结论 B：更换 Slot 5 AUX I/O 卡（P/N 901034）并复制 DIP 开关",
+ where:[{id:"slotAuxIo",t:"part",l:"更换 Slot 5 AUX I/O 卡"},{id:"auxDip",t:"sw",l:"务必照原卡复制 DIP 开关！"}],
+ do:["断电拆下故障 AUX I/O 卡（WJ P/N: 901034）。","逐位记录原卡上所有 DIP 开关的状态，并将新卡 DIP 开关拨到完全一致的位置（DIP 决定搬运机硬件配置与备用坐标）。","装入新卡并插好 P3/P4，上电后先用 04 GETIO 6 确认 Bit 3 与 Bit 7 恢复正常。"],
+ expect:["04 GETIO 6 正常响应开关切换；若仅机械位置偏，按手册 7.3.5.1 重校原点开关。"],
+ measure:{pt:"新卡 DIP 开关核对 + 04 GETIO 6",pass:"DIP 100% 一致，Bit 3/7 正常翻转",fail:"仍异常需排查 STD Bus 背板/CPU 卡"},
+ why:"更换 AUX I/O 卡若漏复制 DIP 开关，即使修好了原点检测，坐标和机型配置也会错乱（Operation Manual p.222）。",
+ warn:"操作前断电并佩戴防静电手环（ESD）。",
+ next:11,
+ src:"WJ-996 Manual 6.3.1.4 (P/N 901034)；Operation Manual p.222 (AUX I/O DIP switches)"},
+
+// 6
+{phase:"最小实验",scene:"psu",t:"最小实验②：测卡笼 H5 处 +5V、+12V、-12V 电源（来自 1PS）",
+ where:[{id:"h5P7",t:"tp",l:"H5-7 (+12V 513 VIO)"},{id:"h5P6",t:"tp",l:"H5-6 (-12V 506 VIO)"},{id:"h5P1",t:"tp",l:"H5-1 (+5V 510 VIO)"},{id:"pDvmR",t:"dvm",l:"DVM 直流电压档 DCV"}],
+ do:["DVM 选 DCV 档，黑表笔接 H5-3/4（511 BRN LOGIC GND）或 H5-8（AUX GND）。","红表笔依次测量：H5-1（+5V，510 VIO）、H5-7（+12V，513 VIO）、H5-6（-12V，506 VIO）。","同时确认 1CB (3A) 与 2CB (5A) 断路器均在合闸位、指示灯亮。"],
+ expect:["正常：+5V 约 +5.0V，+12V 与 -12V 严格对称（±11.4V ~ ±12.6V 参考容差）。","异常：+12V 或 -12V 单边缺失（0V）或严重不对称，或 +5V 低于 4.75V。"],
+ measure:{pt:"H5-1 / H5-7 / H5-6 对 H5-3/8 (GND)",mode:"DCV",pass:"+5V≈5.0V；+12V 与 -12V 对称（参考 ±11.4~±12.6V）",fail:"±12V 单边掉电/偏置，或 +5V 欠压"},
+ why:"SERVO #1 与 SERVO #2 共用 STD Bus 引脚 55 (+12V) 与 56 (-12V) 产生正负模拟速度指令（±REF）。一旦 ±12V 缺一边，两张伺服卡输出同时偏向同一极性，会把两个梭车同时推向同一端！",
+ warn:"带电测量时表笔只露针尖，切勿把相邻排针短接；注意 1PS 输入端带 115VAC 市电，勿触碰 L/N 端子。",
+ anim(S){
+   S.pRed="h5P6";S.pBlk="h5P8";S.pRng="档位：DCV";S.pDvm="-12.02 V";
+   later(1300,()=>{S.pRed="h5P7";S.pDvm="+12.04 V";SC.render(S)});
+   later(2400,()=>{S.pRed="h5P1";S.pDvm="+5.05 V";SC.render(S)});
+ },
+ branches:[
+   {l:"+12V/-12V 缺失或 +5V 异常 → 处置 1PS 电源（结论 C）",go:7},
+   {l:"+5V 与 ±12V 全部正常 → 单步测试并查共用编码器分配器",go:8}
+ ],
+ src:"WJ-996 Electrical Schematic Sht 1 (1PS SPL130-4101P) & Sht 2 (H5)；±12V 容差参考 Maintenance Manual p.289 表21-1（推断适用）"},
+
+// 7
+{phase:"处置",scene:"psu",t:"结论 C：检修/更换 Handler 控制电源 1PS（SPL130-4101P）",
+ where:[{id:"psu1ps",t:"part",l:"1PS: SPL130-4101P 控制电源"},{id:"cb1Box",t:"sw",l:"检查 1CB 3A 断路器"}],
+ do:["断电拔下 H5（空载）再测 1PS Pin 1-2 (+5V)、Pin 7 (+12V)、Pin 8 (-12V) 对 Pin 3-4 (511 BRN)。","若空载仍缺某路电压：更换 1PS 电源模块（SPL130-4101P）。","若空载正常、插上卡笼后被拉低：逐张拔出卡笼板卡定位短路板（优先排查 SERVO #1/#2、AUX I/O）。"],
+ expect:["修复或更换 1PS 后，H5 处 +5V、+12V、-12V 全部恢复稳定对称。"],
+ measure:{pt:"1PS 空载 vs 带载输出",mode:"DCV",pass:"带载后 +5V / +12V / -12V 均正常",fail:"空载缺压=换 1PS；带载拉低=逐板排短路"},
+ why:"先空载后带载，避免盲换电源或烧毁新电源。",
+ warn:"拆换 1PS 前必须彻底断开总电源并上锁挂牌（LOTO），确认 115VAC 无电。",
+ next:11,
+ src:"WJ-996 Electrical Schematic Sht 1 (1PS SPL130-4101P)"},
+
+// 8
+{phase:"最小实验",scene:"term",t:"最小实验③：Terminal Mode 单步发 04 HLS / 04 HUS 区分「飞车」与「走偏」",
+ where:[{id:"termWin",t:"disp",l:"终端逐条发 04 HLS / 04 HUS"}],
+ cmd:[{k:"04 FR",t:"复位故障"},{k:"04 SR",t:"系统就绪"},{k:"04 HLS",t:"单测 Load Shuttle 回原点"},{k:"04 HUS",t:"单测 Unload Shuttle 回原点"}],
+ do:["确认原点开关（Step 2）和电源（Step 6）均正常后，在 Terminal Mode 逐个发送 04 HLS 和 04 HUS。","手放急停旁，仔细观察：梭车是一启动就全速猛冲向洁净区（飞车 Run Away），还是平稳可控地走到洁净区某固定点停下？","可选交叉验证：顺带发传送带测试，观察 Load/Unload 传送带辊（同样经过编码器分配器 977049）是否也飞车。"],
+ expect:["全速失控猛冲（Run Away）→ 编码器反馈丢失，直指共用 ENCODER SPLITTER 977049（结论 A）。","平稳可控但停在错误坐标 → 查 AUX I/O DIP 开关或软件位置参数（结论 D）。"],
+ measure:{pt:"04 HLS / 04 HUS 运动特征",pass:"平稳回到传送辊侧 Home",fail:"高速飞车=查编码器；低速跑偏=查参数/DIP"},
+ why:"伺服闭环一旦丢编码器反馈，位置误差瞬间拉满，放大器全速输出形成『飞车』（WJ-996 Manual 6.3.1.1）；而软件坐标/DIP 异常则是受控的低速定位错误。",
+ warn:"单步测试时随时准备拍急停（EMO），避免梭车反复硬撞机械止挡损坏丝杠或编码器。",
+ set:{rmcsStatus:"TERMINAL",rmcsAlarm1:"(单步测试观察)",rmcsAlarm2:"区分：高速飞车 vs 平稳走偏",rmcsAlarm3:"",mLedL:"005",mLedU:"005",
+      tLines:["> 04 FR","> 04 SR","> 04 HLS   (观察 Load 梭车动作)","> 04 HUS   (观察 Unload 梭车动作)","","高速猛撞 → 去 Step 9；平稳停在错位 → 去 Step 10"]},
+ branches:[
+   {l:"两梭车均高速飞车（Run Away）→ 查共用编码器分配器 977049",go:9},
+   {l:"两梭车平稳可控但坐标跑偏 → 查 DIP 开关与位置参数",go:10}
+ ],
+ src:"WJ-996 Manual 6.3.1, 6.3.1.1 (Shuttle Runs Away), 6.3.1.3 (Shuttle Position Error)"},
+
+// 9
+{phase:"处置",scene:"cage",t:"结论 A：检查/更换共用编码器分配器 977049（P/N 977050）与编码器排线",
+ where:[{id:"encSplitter",t:"part",l:"共用 ENCODER SPLITTER 977049"},{id:"s1J2J5",t:"tp",l:"SERVO #1 J2/J5 (LS)"},{id:"s2J2J5",t:"tp",l:"SERVO #2 J2/J5 (US)"}],
+ do:["断电检查 SERVO #1 (Slot 10) J2/J5 与 SERVO #2 (Slot 12) J2/J5 的插接是否牢固。","重点检查下方共用的 ENCODER SPLITTER 977049（手册 6.3.1.1 零件号 977050）：1=LS、2=LC、3=US、4=UC 四个 5 芯排线口，以及输出 40-20 (R) LOAD 与 21-1 (T) UNLOAD 两条 10 芯排线。","若有备件，直接替换 ENCODER SPLITTER（P/N 977050）测试。","若更换分配器后仍仅某单侧飞车，再按手册 6.3.1.1 第 7-8 步分别查该侧 ENCODER DRIVER 976569（P/N 976570）或电机/编码器组件（P/N 978221）。"],
+ expect:["修复排线或更换 ENCODER SPLITTER 977050 后，双梭车恢复闭环控制，不再飞车。"],
+ measure:{pt:"ENCODER SPLITTER 977049 及 J2/J5 排线",pass:"04 HLS / 04 HUS 平稳回原点不飞车",fail:"若仍双侧飞车，复查 976569 端 +5V 编码器供电"},
+ why:"Load Shuttle 与 Unload Shuttle 的编码器分别走两张伺服卡，但在卡笼下方汇聚到同一块 ENCODER SPLITTER 977049；该分配器或其公共供电故障是「双梭车同时飞车」的最直接共因。",
+ warn:"插拔编码器排线与伺服卡接插件前必须断电，防止静电击穿差分编码器驱动芯片。",
+ next:11,
+ src:"WJ-996 Electrical Schematic Sht 2 (977049), Sht 7/8 (976569)；WJ-996 Manual 6.3.1.1 (P/N 977050 / 976570 / 978221)"},
+
+// 10
+{phase:"核对",scene:"cage",t:"结论 D：核对 AUX I/O 卡 DIP 开关配置与软件位置参数（非飞车分支）",
+ where:[{id:"auxDip",t:"sw",l:"Slot 5 AUX I/O DIP 开关"},{id:"slotCpu",t:"part",l:"Slot 6 CPU / 软件参数"}],
+ do:["若双梭车动作平缓、不撞击、且不报 SHUTTLE TIMEOUT：先核对最近是否动过 Slot 5 AUX I/O 卡或其 DIP 开关。","对照同厂正常机台或设备备份记录，核对 AUX I/O 卡上 DIP 开关（用于设定硬件配置与备用坐标 Alternate Coordinates）。","在 Terminal Mode 中查询并核对 Load/Unload Shuttle 的软件位置默认参数（参考手册 6.3.1.3 与 8.4 Operational Parameters，注意当前资料缺少 8.4 参数表，需对照现场正常机台或补拍）。"],
+ expect:["恢复正确的 DIP 配置或软件位置参数后，READY Handler 停位恢复正常。"],
+ measure:{pt:"AUX I/O DIP 开关 + 软件位置参数",pass:"与标准配置一致，READY 后停在正确待机位",fail:"若参数正常但仍找不到原点，返回 Step 2 做 04 GETIO 6"},
+ why:"如果伺服闭环本身没飞车，双轴同时走到异常坐标通常来自公共配置（AUX I/O DIP 备用坐标）或参数变更。",
+ warn:"修改任何位置参数或拨动 DIP 开关前，务必先拍照备份原始状态并经设备负责人确认。",
+ branches:[
+   {l:"已恢复正确配置 → 执行上电验证",go:11},
+   {l:"配置无误但仍异常 → 返回 Step 2 查原点开关",go:2}
+ ],
+ src:"WJ-TEOS999_999R Operation Manual p.222 (AUX I/O DIP)；WJ-996 Manual 6.3.1.3（注：8.4 参数表当前资料缺失）"},
+
+// 11
+{phase:"验证",scene:"top",t:"恢复验证：先 H - HOME Manipulators，再 I - READY Handler",
+ where:[{id:"loadRollers",t:"part",l:"① 双梭车先回传送辊 Home"},{id:"loadShuttle",t:"part",l:"② 再移到 READY 位"},{id:"unloadShuttle",t:"part",l:"Unload Shuttle 同步就绪"}],
+ do:["确认炉内与梭车上无任何晶圆或遗留工具，合上 1CB/2CB，恢复 Handler 电源。","按规范先执行 H - HOME Manipulators，确认双机械手控制器 LED 均显示 005。","再执行 I - READY Handler，观察双梭车轨迹：先向炉体传送辊侧回原点（Home），触及原点后再平稳停到 READY 位。","确认 PC 上 Load Status 变为 PAUSED，且无任何 SHUTTLE TIMEOUT 报警。"],
+ expect:["双梭车先回传送辊 Home、再进 READY 位，机械手显示 005，Load Status = PAUSED，全程无报警。"],
+ measure:{pt:"完整 READY 序列 + 机械手 LED + Load Status",pass:"双梭车正常回零就绪，LED=005，Status=PAUSED",fail:"若仍复现，记录新报警信息并复查缺失手册章节"},
+ why:"只有先回机械手再执行完整的 I - READY Handler 且无报警，才算闭环验证通过。",
+ anim(S){
+   S.lsY=110;S.usY=110;S.banner="① 双 Shuttle 先向炉体传送辊侧回原点（Home）...";
+   anim(t=>{S.lsY=Math.round(110*(1-t));S.usY=Math.round(110*(1-t))},1100);
+   later(1300,()=>{
+     S.banner="② 回原点成功 → 平稳移至 READY 位，Load Status = PAUSED！";
+     anim(t=>{S.lsY=Math.round(52*t);S.usY=Math.round(52*t)},900);
+   });
+ },
+ end:true,
+ src:"WJ-TEOS999_999R Operation Manual p.85-86；WJ-996 Manual 3.3.3.1"}
+];
+
+const NS="http://www.w3.org/2000/svg",$=id=>document.getElementById(id);
+const C={sw:"#ea580c",pot:"#9333ea",tp:"#dc2626",disp:"#16a34a",key:"#2563eb",dvm:"#475569",part:"#0d9488"};
+const TN={sw:"开关/阀",pot:"电位器",tp:"测试点/针脚",disp:"显示屏",key:"按键",dvm:"仪表",part:"运动部件"};
+let S={},cur=0,hist=[],gen=0,timer=null;
+$("ttl").textContent=META.title;$("sub").textContent=META.sub;
+$("legend").innerHTML=Object.keys(C).map(k=>`<span><i style="background:${C[k]}"></i>${TN[k]}</span>`).join("");
+const svg=$("svg");
+Object.keys(SCENES).forEach(id=>{const g=document.createElementNS(NS,"g");g.id="sc_"+id;g.innerHTML=SCENES[id].svg;svg.appendChild(g)});
+const mk=document.createElementNS(NS,"g");mk.id="marks";svg.appendChild(mk);
+$("tabs").innerHTML=Object.keys(SCENES).map(id=>`<span data-s="${id}">${SCENES[id].name}</span>`).join("");
+[...$("tabs").children].forEach(t=>t.onclick=()=>{showScene(t.dataset.s);drawMarks([])});
+function showScene(id){S.scene=id;Object.keys(SCENES).forEach(k=>$("sc_"+k).style.display=k===id?"":"none");[...$("tabs").children].forEach(t=>t.className=t.dataset.s===id?"on":"");SC.render(S)}
+function anim(ms,fn,done){const g=gen,t0=performance.now();(function f(t){if(g!==gen)return;const k=Math.min(1,(t-t0)/ms);fn(k);SC.render(S);if(k<1)requestAnimationFrame(f);else done&&done()})(t0)}
+function later(ms,fn){const g=gen;setTimeout(()=>{if(g===gen){fn();SC.render(S)}},ms)}
+function center(id){const b=$(id).getBBox();return[b.x+b.width/2,b.y+b.height/2]}
+function lead(pathId,fromId,toId){const p=$(pathId);if(!toId){p.setAttribute("opacity",0);return}const[fx,fy]=center(fromId),[tx,ty]=center(toId);p.setAttribute("opacity",1);p.setAttribute("d",`M${fx} ${fy} C${fx} ${fy-130},${tx+50} ${ty+110},${tx} ${ty}`)}
+function drawMarks(list){mk.innerHTML="";const used=[];list.forEach((m,i)=>{const el=$(m.id);if(!el)return;const b=el.getBBox(),col=C[m.t]||"#000",p=6;
+ const r=document.createElementNS(NS,"rect");[["x",b.x-p],["y",b.y-p],["width",b.width+2*p],["height",b.height+2*p],["rx",8],["fill","none"],["stroke",col],["class","pulse"]].forEach(([k,v])=>r.setAttribute(k,v));mk.appendChild(r);
+ let x=b.x-p,y=b.y-p;for(let n=0;n<10&&used.some(u=>Math.abs(u[0]-x)<24&&Math.abs(u[1]-y)<24);n++)x+=24;used.push([x,y]);
+ const g=document.createElementNS(NS,"g");g.innerHTML=`<circle cx="${x}" cy="${y}" r="12" fill="${col}" stroke="#fff" stroke-width="2"/><text x="${x}" y="${y+5}" font-size="14" font-weight="700" fill="#fff" text-anchor="middle">${i+1}</text>`;mk.appendChild(g)});
+ $("markList").innerHTML=list.map((m,n)=>`<span class="chip" style="background:${C[m.t]}">${n+1} ${m.l}</span>`).join("")}
+const L=a=>[].concat(a||[]);
+function panel(s,i){let h=`<div><span class="phase">${s.phase||""}</span><span style="color:#6b7280;font-size:12px">${i+1}/${STEPS.length}</span></div><div id="ttl2">${s.t}</div>`;
+ if(s.warn)h+=`<div class="sec warn">⚠ ${s.warn}</div>`;
+ if(s.where)h+=`<div class="sec"><b>🎯 位置（图上编号）</b>${s.where.map((m,n)=>`<span class="chip" style="background:${C[m.t]}">${n+1} ${m.l}</span>`).join("")}</div>`;
+ if(s.do)h+=`<div class="sec do"><b>✋ 动作</b>${L(s.do).map(x=>`<div>${x}</div>`).join("")}</div>`;
+ if(s.cmd)h+=`<div class="sec cmd"><b>⌨ 按键 / 命令</b>${s.cmd.map(c=>`<div><span class="k">${c.k}</span> ${c.t}</div>`).join("")}</div>`;
+ if(s.expect)h+=`<div class="sec exp"><b>👀 会看到 / 会动</b>${L(s.expect).map(x=>`<div>${x}</div>`).join("")}</div>`;
+ if(s.measure){const m=s.measure;h+=`<div class="sec meas"><b>📏 测量与判据</b><table class="m">${[["测哪里",m.pt],["仪表",m.mode],["正常",m.pass],["异常",m.fail]].filter(r=>r[1]).map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join("")}</table></div>`}
+ if(s.why)h+=`<div class="sec why"><b>💡 为什么</b>${s.why}</div>`;
+ if(s.branches)h+=`<div class="sec"><b>➡ 根据结果选择</b>${s.branches.map((b,n)=>`<button class="br" data-b="${b.go}">${b.l}</button>`).join("")}</div>`;
+ if(s.src)h+=`<div class="src">依据：${s.src}</div>`;
+ $("panel").innerHTML=h;[...document.querySelectorAll(".br")].forEach(b=>b.onclick=()=>{stop();go(+b.dataset.b)})}
+function go(i,back){gen++;const s=STEPS[i];if(!back)hist.push(cur);cur=i;S=SC.init();Object.assign(S,s.set||{});showScene(s.scene);drawMarks(s.where||[]);panel(s,i);SC.render(S);s.anim&&s.anim(S);
+ [...$("dots").children].forEach((d,n)=>d.className=n===i?"on":"")}
+function stop(){clearInterval(timer);timer=null;$("play").textContent="▶ 自动播放"}
+function nextIdx(){const s=STEPS[cur];if(s.branches||s.end)return null;return s.next!==undefined?s.next:(cur+1<STEPS.length?cur+1:null)}
+$("dots").innerHTML=STEPS.map((s,i)=>`<span title="${s.t}">${i+1}</span>`).join("");[...$("dots").children].forEach((d,i)=>d.onclick=()=>{stop();hist=[];go(i)});
+$("next").onclick=()=>{stop();const n=nextIdx();if(n!==null)go(n)};$("prev").onclick=()=>{stop();if(hist.length)go(hist.pop(),true)};$("rst").onclick=()=>{stop();hist=[];go(0)};
+$("play").onclick=()=>{if(timer)return stop();$("play").textContent="⏸ 暂停";timer=setInterval(()=>{const n=nextIdx();if(n===null)return stop();go(n)},6000)};
+go(0);
+</script></body></html>
