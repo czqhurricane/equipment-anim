@@ -1,0 +1,629 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>青岛赛尔 SHARE2008 扩散炉触发板 V2.1 — 工作原理与故障交互动画</title>
+<style>
+:root{
+  --bg:#f4f6f9;--card:#ffffff;--ink:#1e293b;--muted:#64748b;--border:#e2e8f0;
+  --blue:#1565c0;--green:#2e7d32;--purple:#7b1fa2;--orange:#e65100;--red:#c62828;--teal:#00695c;
+}
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC","Helvetica Neue",sans-serif;background:var(--bg);color:var(--ink)}
+header{background:#0f172a;color:#fff;padding:12px 18px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
+header h1{margin:0;font-size:16px;font-weight:600}
+header .sub{font-size:12px;color:#94a3b8}
+.wrap{max-width:1080px;margin:14px auto;padding:0 12px 24px}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.tab{border:1px solid var(--border);background:#fff;color:var(--ink);padding:7px 12px;border-radius:8px;cursor:pointer;font-size:13px;font-weight:500;transition:.15s}
+.tab:hover{background:#f8fafc}
+.tab.active{background:#0f172a;color:#fff;border-color:#0f172a}
+.tab.fault.active{background:var(--red);border-color:var(--red)}
+.stage-card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:12px;box-shadow:0 2px 8px rgba(15,23,42,.05)}
+.svg-wrap{width:100%;overflow-x:auto}
+svg#circuit{width:100%;height:auto;display:block;min-width:680px;background:#fff;border-radius:8px}
+.controls{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-top:10px;padding-top:10px;border-top:1px solid var(--border)}
+.btn-group{display:flex;gap:6px;flex-wrap:wrap}
+button.ctrl{border:1px solid #cbd5e1;background:#fff;color:#0f172a;padding:6px 12px;border-radius:7px;cursor:pointer;font-size:13px;font-weight:500}
+button.ctrl.primary{background:#1565c0;color:#fff;border-color:#1565c0}
+button.ctrl:hover{filter:brightness(.96)}
+.step-badge{font-size:12px;color:var(--muted);font-weight:600}
+.info-grid{display:grid;grid-template-columns:1.25fr 1fr;gap:12px;margin-top:12px}
+@media(max-width:760px){.info-grid{grid-template-columns:1fr}}
+.panel{background:#fff;border:1px solid var(--border);border-radius:10px;padding:13px 15px}
+.panel h2{margin:0 0 8px;font-size:15px;display:flex;align-items:center;gap:8px}
+.pill{display:inline-block;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:700;color:#fff}
+.kv{margin:6px 0;font-size:13px}
+.kv b{color:#0f172a}
+.warn-box{margin-top:8px;padding:8px 10px;border-radius:8px;background:#fef2f2;border-left:4px solid var(--red);color:#991b1b;font-size:12.5px}
+.src-box{margin-top:8px;padding:7px 10px;border-radius:8px;background:#f8fafc;border:1px dashed #cbd5e1;color:#475569;font-size:12px}
+.meter-row{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}
+.meter{background:#0f172a;color:#e2e8f0;border-radius:8px;padding:8px 10px;text-align:center}
+.meter .lbl{font-size:11px;color:#94a3b8}
+.meter .val{font-size:15px;font-weight:700;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;margin-top:2px}
+.legend{display:flex;flex-wrap:wrap;gap:12px;font-size:12px;margin-top:8px;color:#334155}
+.legend span{display:inline-flex;align-items:center;gap:5px}
+.sw{width:14px;height:4px;border-radius:2px;display:inline-block}
+
+/* Animated current flow dashes */
+@keyframes flowFwd { from { stroke-dashoffset: 28; } to { stroke-dashoffset: 0; } }
+@keyframes flowRev { from { stroke-dashoffset: 0; } to { stroke-dashoffset: 28; } }
+@keyframes pulseHot { 0%,100%{opacity:.55} 50%{opacity:1} }
+.flow-fwd{stroke-dasharray:8 6;animation:flowFwd .65s linear infinite}
+.flow-rev{stroke-dasharray:8 6;animation:flowRev .65s linear infinite}
+.hot-glow{animation:pulseHot .6s ease-in-out infinite}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>青岛赛尔微电子 SHARE2008 扩散炉「触发板 V2.1」工作原理交互动画</h1>
+    <div class="sub">5 温区过零光电隔离反并联 SCR 触发板 · 以 CH1 炉尾（D2 / R9 / R2 / T1 MOC3063 / R12,R15,R14 / D7,D6 / J2）为例</div>
+  </div>
+  <div class="sub">依据：实物测绘 + 《下位机底板.pdf》《温度-SCR 触发.pdf》《真空炉电路图.pdf》《SHARE2008 操作说明书》</div>
+</header>
+
+<div class="wrap">
+  <div class="tabs" id="tabs"></div>
+
+  <div class="stage-card">
+    <div class="svg-wrap">
+      <svg id="circuit" viewBox="0 0 980 490" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <filter id="glowRed" x="-40%" y="-40%" width="180%" height="180%">
+            <feGaussianBlur stdDeviation="4" result="b"/>
+            <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+          </filter>
+          <filter id="glowOrange" x="-40%" y="-40%" width="180%" height="180%">
+            <feGaussianBlur stdDeviation="3.5" result="b"/>
+            <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+          </filter>
+          <marker id="arrOrange" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+            <path d="M0,1 L9,5 L0,9 z" fill="#e65100"/>
+          </marker>
+          <marker id="arrRed" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+            <path d="M0,1 L9,5 L0,9 z" fill="#c62828"/>
+          </marker>
+        </defs>
+
+        <!-- Background Zones -->
+        <rect x="14" y="16" width="626" height="328" rx="10" fill="#fafbfc" stroke="#94a3b8" stroke-width="1.4" stroke-dasharray="6 4"/>
+        <text x="26" y="36" font-size="12" font-weight="700" fill="#475569">触发板 V2.1 板内电路（单路，其余 4 路完全对称）</text>
+
+        <!-- Isolation boundary -->
+        <line x1="340" y1="42" x2="340" y2="334" stroke="#7b1fa2" stroke-width="1.4" stroke-dasharray="6 4"/>
+        <text x="332" y="54" text-anchor="end" font-size="11" fill="#1565c0" font-weight="600">◀ 弱电控制侧 (+12V DC)</text>
+        <text x="348" y="54" text-anchor="start" font-size="11" fill="#c62828" font-weight="600">强电触发侧 (AC 门极) ▶</text>
+
+        <!-- External Power Stage Box -->
+        <rect x="658" y="16" width="308" height="328" rx="10" fill="#fffef5" stroke="#00695c" stroke-width="1.6"/>
+        <text x="812" y="36" text-anchor="middle" font-size="12" font-weight="700" fill="#00695c">外部强电主回路（反并联 SCR + 变压器 + 炉丝）</text>
+
+        <!-- ==================== STATIC BASE WIRES ==================== -->
+        <!-- J1 +12V to D2 -->
+        <path d="M 38 118 L 122 118" stroke="#1565c0" stroke-width="2.6" fill="none"/>
+        <!-- D2 to T1 Pin1 -->
+        <path d="M 164 118 L 284 118" stroke="#334155" stroke-width="2.2" fill="none"/>
+        <!-- Node A down to R9 -->
+        <path d="M 192 118 L 192 178 L 208 178" stroke="#334155" stroke-width="2.2" fill="none"/>
+        <circle cx="192" cy="118" r="3.4" fill="#334155"/>
+        <!-- R9 right to Node B & T1 Pin2 -->
+        <path d="M 260 178 L 284 178" stroke="#334155" stroke-width="2.2" fill="none"/>
+        <circle cx="272" cy="178" r="3.4" fill="#334155"/>
+        <!-- Node B down to R2 -->
+        <path d="M 272 178 L 272 238 L 260 238" stroke="#334155" stroke-width="2.2" fill="none"/>
+        <!-- R2 left to J1-5 -->
+        <path d="M 208 238 L 38 238" stroke="#2e7d32" stroke-width="2.6" fill="none"/>
+
+        <!-- Output side static wires -->
+        <!-- T1 Pin 6 -> G1 rail -> J2 G1 -->
+        <path d="M 396 118 L 636 118" stroke="#334155" stroke-width="2.2" fill="none"/>
+        <!-- R12 (200Ω) tap G1 -> K1 -->
+        <path d="M 432 118 L 432 76 L 454 76 M 510 76 L 636 76" stroke="#334155" stroke-width="2.2" fill="none"/>
+        <circle cx="432" cy="118" r="3.4" fill="#334155"/>
+        <!-- D7 (1N4007) between G1(K) and K1(A) -->
+        <path d="M 538 118 L 538 97 L 552 97 M 588 97 L 604 97 L 604 76" stroke="#334155" stroke-width="2.0" fill="none"/>
+        <circle cx="538" cy="118" r="3.4" fill="#334155"/>
+        <circle cx="604" cy="76" r="3.4" fill="#334155"/>
+
+        <!-- T1 Pin 4 -> R15 (100Ω) -> G2 rail -> J2 G2 -->
+        <path d="M 396 178 L 414 178 M 474 178 L 636 178" stroke="#334155" stroke-width="2.2" fill="none"/>
+        <!-- R14 (200Ω) tap G2 -> K2 -->
+        <path d="M 488 178 L 488 260 L 500 260 M 556 260 L 636 260" stroke="#334155" stroke-width="2.2" fill="none"/>
+        <circle cx="488" cy="178" r="3.4" fill="#334155"/>
+        <!-- D6 (1N4007) between G2(K) and K2(A) -->
+        <path d="M 538 178 L 538 218 L 552 218 M 588 218 L 604 218 L 604 260" stroke="#334155" stroke-width="2.0" fill="none"/>
+        <circle cx="538" cy="178" r="3.4" fill="#334155"/>
+        <circle cx="604" cy="260" r="3.4" fill="#334155"/>
+
+        <!-- External SCR & Heater static wires -->
+        <!-- K1(=A2) top rail & K2(=A1) bottom rail -->
+        <path d="M 644 76 L 928 76 L 928 134" stroke="#00695c" stroke-width="2.8" fill="none"/>
+        <path d="M 644 260 L 928 260 L 928 216" stroke="#00695c" stroke-width="2.8" fill="none"/>
+        <!-- SCR1 vertical stem -->
+        <line x1="726" y1="76" x2="726" y2="260" stroke="#00695c" stroke-width="2.4"/>
+        <circle cx="726" cy="76" r="3.8" fill="#00695c"/><circle cx="726" cy="260" r="3.8" fill="#00695c"/>
+        <!-- SCR2 vertical stem -->
+        <line x1="816" y1="76" x2="816" y2="260" stroke="#00695c" stroke-width="2.4"/>
+        <circle cx="816" cy="76" r="3.8" fill="#00695c"/><circle cx="816" cy="260" r="3.8" fill="#00695c"/>
+        <!-- G1 to SCR1 gate -->
+        <path id="wireG1" d="M 644 118 L 696 118 L 714 134" stroke="#e65100" stroke-width="2.2" fill="none"/>
+        <!-- G2 to SCR2 gate -->
+        <path id="wireG2" d="M 644 178 L 784 178 L 804 196" stroke="#c62828" stroke-width="2.2" fill="none"/>
+
+        <!-- ==================== ANIMATED CURRENT OVERLAYS ==================== -->
+        <!-- 1. Low-voltage control loop (Green) -->
+        <path id="animLowMain" d="M 38 118 L 284 118 L 284 178 L 272 178 L 272 238 L 38 238" stroke="#2e7d32" stroke-width="5" fill="none" opacity="0" class="flow-fwd"/>
+        <path id="animLowShunt" d="M 192 118 L 192 178 L 272 178" stroke="#16a34a" stroke-width="3.2" fill="none" opacity="0" class="flow-fwd"/>
+
+        <!-- 2. Positive Half-Cycle trigger current (Orange): K2 -> D6 -> R15 -> MOC(4->6) -> G1 -> SCR1 -> K1 -->
+        <path id="animPosTrig" d="M 726 260 L 604 260 L 604 218 L 538 218 L 538 178 L 396 178 L 372 178 L 372 118 L 696 118 L 714 134 L 726 134 L 726 76" stroke="#e65100" stroke-width="5.2" fill="none" opacity="0" class="flow-fwd"/>
+
+        <!-- 3. Negative Half-Cycle trigger current (Red): K1 -> D7 -> MOC(6->4) -> R15 -> G2 -> SCR2 -> K2 -->
+        <path id="animNegTrig" d="M 816 76 L 604 76 L 604 97 L 538 97 L 538 118 L 372 118 L 372 178 L 784 178 L 804 196 L 816 196 L 816 260" stroke="#c62828" stroke-width="5.2" fill="none" opacity="0" class="flow-fwd"/>
+
+        <!-- 4. Heavy Load Current (Teal) -->
+        <path id="animLoadPos" d="M 928 216 L 928 260 L 726 260 L 726 76 L 928 76 L 928 134" stroke="#0d9488" stroke-width="6" fill="none" opacity="0" class="flow-fwd"/>
+        <path id="animLoadNeg" d="M 928 134 L 928 76 L 816 76 L 816 260 L 928 260 L 928 216" stroke="#0d9488" stroke-width="6" fill="none" opacity="0" class="flow-fwd"/>
+
+        <!-- 5. Fault Overload Current through R15 + R12 (Flashing Red) -->
+        <path id="animFault" d="M 928 260 L 604 260 L 604 218 L 538 218 L 538 178 L 372 178 L 372 118 L 432 118 L 432 76 L 928 76" stroke="#dc2626" stroke-width="6.5" fill="none" opacity="0" class="flow-fwd"/>
+
+        <!-- ==================== COMPONENTS ==================== -->
+        <!-- J1 terminals -->
+        <circle cx="38" cy="118" r="5" fill="#fff" stroke="#1565c0" stroke-width="2.2"/>
+        <text x="38" y="104" text-anchor="middle" font-size="11" font-weight="700" fill="#1565c0">+12V (J1-6)</text>
+        <circle cx="38" cy="238" r="5" fill="#fff" stroke="#2e7d32" stroke-width="2.2"/>
+        <text x="38" y="260" text-anchor="middle" font-size="11" font-weight="700" fill="#2e7d32" id="j1Label">控温板 J1-5</text>
+        <rect id="ctrlSwitch" x="20" y="270" width="94" height="24" rx="5" fill="#e2e8f0" stroke="#64748b" stroke-width="1.2"/>
+        <text id="ctrlSwitchTxt" x="67" y="286" text-anchor="middle" font-size="11" font-weight="700" fill="#334155">高阻 (关断)</text>
+
+        <!-- Red LED D2 -->
+        <g id="ledGroup">
+          <circle id="ledGlow" cx="143" cy="118" r="18" fill="#ef4444" opacity="0" filter="url(#glowRed)"/>
+          <polygon id="ledBody" points="132,107 132,129 154,118" fill="#fecaca" stroke="#991b1b" stroke-width="2"/>
+          <line x1="154" y1="107" x2="154" y2="129" stroke="#991b1b" stroke-width="2.5"/>
+          <text x="143" y="96" text-anchor="middle" font-size="11.5" font-weight="700" fill="#1e293b">D2 (RED)</text>
+        </g>
+
+        <!-- R9 (1kΩ shunt) & R2 (1kΩ series) -->
+        <rect x="208" y="169" width="52" height="18" rx="2" fill="#dbeafe" stroke="#1e40af" stroke-width="1.6"/>
+        <text x="234" y="163" text-anchor="middle" font-size="11" font-weight="700" fill="#1e293b">R9 1kΩ</text>
+        <text x="234" y="199" text-anchor="middle" font-size="10" fill="#475569" id="r9Txt">分流抗干扰</text>
+
+        <rect x="208" y="229" width="52" height="18" rx="2" fill="#dbeafe" stroke="#1e40af" stroke-width="1.6"/>
+        <text x="234" y="223" text-anchor="middle" font-size="11" font-weight="700" fill="#1e293b">R2 1kΩ</text>
+        <text x="234" y="259" text-anchor="middle" font-size="10" fill="#475569" id="r2Txt">限流电阻</text>
+
+        <!-- MOC3063 Optotriac (T1) -->
+        <rect id="mocBox" x="284" y="88" width="112" height="118" rx="6" fill="#faf5ff" stroke="#7b1fa2" stroke-width="2"/>
+        <text x="340" y="81" text-anchor="middle" font-size="12" font-weight="700" fill="#7b1fa2">T1 MOC3063</text>
+        <text x="278" y="114" text-anchor="end" font-size="10" fill="#64748b">1</text>
+        <text x="278" y="174" text-anchor="end" font-size="10" fill="#64748b">2</text>
+        <text x="402" y="114" text-anchor="start" font-size="10" fill="#64748b">6</text>
+        <text x="402" y="174" text-anchor="start" font-size="10" fill="#64748b">4</text>
+        <!-- Internal IR LED -->
+        <line x1="284" y1="118" x2="306" y2="118" stroke="#334155" stroke-width="1.6"/>
+        <line x1="284" y1="178" x2="306" y2="178" stroke="#334155" stroke-width="1.6"/>
+        <line x1="306" y1="118" x2="306" y2="178" stroke="#334155" stroke-width="1.6"/>
+        <polygon id="irLed" points="298,138 314,138 306,154" fill="#e9d5ff" stroke="#7b1fa2" stroke-width="1.6"/>
+        <line x1="298" y1="154" x2="314" y2="154" stroke="#7b1fa2" stroke-width="2"/>
+        <!-- Light rays -->
+        <g id="irRays" opacity="0.25">
+          <line x1="319" y1="142" x2="335" y2="142" stroke="#9333ea" stroke-width="2" marker-end="url(#arrOrange)"/>
+          <line x1="319" y1="152" x2="335" y2="152" stroke="#9333ea" stroke-width="2" marker-end="url(#arrOrange)"/>
+        </g>
+        <!-- ZC Block -->
+        <rect id="zcBox" x="336" y="133" width="24" height="26" rx="3" fill="#fff" stroke="#7b1fa2" stroke-width="1.6"/>
+        <text x="348" y="150" text-anchor="middle" font-size="10.5" font-weight="700" fill="#7b1fa2">ZC</text>
+        <!-- Internal Phototriac -->
+        <line x1="372" y1="118" x2="396" y2="118" stroke="#334155" stroke-width="1.6"/>
+        <line x1="372" y1="178" x2="396" y2="178" stroke="#334155" stroke-width="1.6"/>
+        <line x1="372" y1="118" x2="372" y2="178" stroke="#334155" stroke-width="1.6"/>
+        <line x1="360" y1="146" x2="370" y2="146" stroke="#7b1fa2" stroke-width="1.5"/>
+        <polygon id="triacSym" points="365,134 379,134 372,158" fill="#fff" stroke="#334155" stroke-width="1.5"/>
+        <text x="340" y="218" text-anchor="middle" font-size="10" fill="#64748b">Pin 3,5 = NC</text>
+
+        <!-- Power Resistors R12(200Ω), R15(100Ω), R14(200Ω) -->
+        <rect id="r12Box" x="454" y="67" width="56" height="18" rx="3" fill="#e2e8f0" stroke="#334155" stroke-width="1.6"/>
+        <text x="482" y="61" text-anchor="middle" font-size="11" font-weight="700" fill="#1e293b">R12 200Ω 2W</text>
+
+        <g id="r15Group">
+          <rect id="r15Hot" x="408" y="162" width="72" height="32" rx="8" fill="#ef4444" opacity="0" filter="url(#glowRed)"/>
+          <rect id="r15Box" x="414" y="169" width="60" height="18" rx="3" fill="#e2e8f0" stroke="#334155" stroke-width="1.8"/>
+          <text x="444" y="162" text-anchor="middle" font-size="11" font-weight="700" fill="#1e293b">R15 100Ω 2W</text>
+          <text id="r15Warn" x="444" y="201" text-anchor="middle" font-size="10.5" font-weight="700" fill="#dc2626" opacity="0">过载烧焦!</text>
+        </g>
+
+        <rect id="r14Box" x="500" y="251" width="56" height="18" rx="3" fill="#e2e8f0" stroke="#334155" stroke-width="1.6"/>
+        <text x="528" y="282" text-anchor="middle" font-size="11" font-weight="700" fill="#1e293b">R14 200Ω 2W</text>
+
+        <!-- Diodes D7 & D6 (1N4007, Cathode left -> Anode right) -->
+        <g id="d7Sym">
+          <polygon id="d7Poly" points="582,88 582,106 562,97" fill="#fff" stroke="#334155" stroke-width="1.8"/>
+          <line x1="562" y1="88" x2="562" y2="106" stroke="#334155" stroke-width="2.4"/>
+          <text x="572" y="84" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1e293b">D7 1N4007</text>
+        </g>
+        <g id="d6Sym">
+          <polygon id="d6Poly" points="582,209 582,227 562,218" fill="#fff" stroke="#334155" stroke-width="1.8"/>
+          <line x1="562" y1="209" x2="562" y2="227" stroke="#334155" stroke-width="2.4"/>
+          <text x="572" y="241" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1e293b">D6 1N4007</text>
+        </g>
+
+        <!-- J2 Output Connector Terminals -->
+        <g>
+          <circle cx="640" cy="76"  r="4.5" fill="#fff" stroke="#00695c" stroke-width="2"/><text x="640" y="66" text-anchor="middle" font-size="10.5" font-weight="700" fill="#00695c">K1</text>
+          <circle cx="640" cy="118" r="4.5" fill="#fff" stroke="#00695c" stroke-width="2"/><text x="640" y="109" text-anchor="middle" font-size="10.5" font-weight="700" fill="#00695c">G1</text>
+          <circle cx="640" cy="178" r="4.5" fill="#fff" stroke="#00695c" stroke-width="2"/><text x="640" y="169" text-anchor="middle" font-size="10.5" font-weight="700" fill="#00695c">G2</text>
+          <circle cx="640" cy="260" r="4.5" fill="#fff" stroke="#00695c" stroke-width="2"/><text x="640" y="279" text-anchor="middle" font-size="10.5" font-weight="700" fill="#00695c">K2</text>
+        </g>
+
+        <!-- External SCR1 (Up: A1 bottom -> K1 top) -->
+        <g id="scr1Group">
+          <circle id="scr1Glow" cx="726" cy="148" r="22" fill="#f97316" opacity="0" filter="url(#glowOrange)"/>
+          <polygon id="scr1Poly" points="712,162 740,162 726,134" fill="#ffedd5" stroke="#e65100" stroke-width="2"/>
+          <line x1="712" y1="134" x2="740" y2="134" stroke="#e65100" stroke-width="2.6"/>
+          <text x="746" y="152" font-size="12" font-weight="700" fill="#e65100">SCR1</text>
+          <!-- Fault X mark -->
+          <g id="scr1OpenX" opacity="0">
+            <line x1="708" y1="128" x2="744" y2="168" stroke="#dc2626" stroke-width="4"/>
+            <line x1="744" y1="128" x2="708" y2="168" stroke="#dc2626" stroke-width="4"/>
+            <text x="726" y="182" text-anchor="middle" font-size="11" font-weight="700" fill="#dc2626">开路/脱焊!</text>
+          </g>
+        </g>
+
+        <!-- External SCR2 (Down: A2 top -> K2 bottom) -->
+        <g id="scr2Group">
+          <circle id="scr2Glow" cx="816" cy="182" r="22" fill="#ef4444" opacity="0" filter="url(#glowRed)"/>
+          <polygon id="scr2Poly" points="802,168 830,168 816,196" fill="#fee2e2" stroke="#c62828" stroke-width="2"/>
+          <line x1="802" y1="196" x2="830" y2="196" stroke="#c62828" stroke-width="2.6"/>
+          <text x="836" y="186" font-size="12" font-weight="700" fill="#c62828">SCR2</text>
+        </g>
+
+        <!-- Heater Coil + AC Transformer Secondary -->
+        <rect id="heaterBox" x="896" y="134" width="62" height="36" rx="6" fill="#f1f5f9" stroke="#00695c" stroke-width="2"/>
+        <text id="heaterTxt" x="927" y="156" text-anchor="middle" font-size="12" font-weight="700" fill="#00695c">加热炉丝</text>
+        <line x1="928" y1="170" x2="928" y2="180" stroke="#00695c" stroke-width="2.4"/>
+        <rect x="896" y="180" width="62" height="36" rx="6" fill="#fff" stroke="#00695c" stroke-width="2"/>
+        <text x="927" y="196" text-anchor="middle" font-size="10.5" font-weight="700" fill="#00695c">变压器次级</text>
+        <text id="acPolTxt" x="927" y="210" text-anchor="middle" font-size="10" fill="#475569">AC 50~86V</text>
+
+        <!-- ==================== BOTTOM LIVE OSCILLOSCOPE ==================== -->
+        <rect x="14" y="356" width="952" height="122" rx="10" fill="#0f172a"/>
+        <text x="28" y="376" font-size="12" font-weight="700" fill="#e2e8f0">实时波形示波器：交流电源电压 V_AC（虚线） / 炉丝负载电流 I_Load（实线） / 过零窗口 ZC</text>
+        <line x1="30" y1="426" x2="950" y2="426" stroke="#334155" stroke-width="1" stroke-dasharray="4 4"/>
+        <!-- ZC windows -->
+        <rect x="30"  y="386" width="26" height="80" fill="#a855f7" opacity="0.18"/>
+        <rect x="247" y="386" width="26" height="80" fill="#a855f7" opacity="0.18"/>
+        <rect x="477" y="386" width="26" height="80" fill="#a855f7" opacity="0.18"/>
+        <rect x="707" y="386" width="26" height="80" fill="#a855f7" opacity="0.18"/>
+        <!-- Sine reference V_AC (2 full cycles) -->
+        <path d="M 30 426 Q 145 346 260 426 T 490 426 T 720 426 T 950 426" stroke="#64748b" stroke-width="2" stroke-dasharray="5 4" fill="none"/>
+        <!-- Active Load waveform paths (toggled by JS) -->
+        <path id="wavePos" d="M 30 426 Q 145 346 260 426 M 490 426 Q 605 346 720 426" stroke="#f97316" stroke-width="3.6" fill="none" opacity="0"/>
+        <path id="waveNeg" d="M 260 426 Q 375 506 490 426 M 720 426 Q 835 506 950 426" stroke="#ef4444" stroke-width="3.6" fill="none" opacity="0"/>
+        <path id="waveOff" d="M 30 426 L 950 426" stroke="#22c55e" stroke-width="2.2" fill="none" opacity="0.7"/>
+        <!-- Phase cursor -->
+        <line id="waveCursor" x1="145" y1="384" x2="145" y2="468" stroke="#38bdf8" stroke-width="2" opacity="0"/>
+        <text id="waveStatus" x="944" y="376" text-anchor="end" font-size="11.5" font-weight="700" fill="#38bdf8">状态：待机截止</text>
+      </svg>
+    </div>
+
+    <div class="legend">
+      <span><i class="sw" style="background:var(--blue)"></i>① +12V 公共供电</span>
+      <span><i class="sw" style="background:var(--green)"></i>② 弱电触发回路 (9.0 mA)</span>
+      <span><i class="sw" style="background:var(--purple)"></i>③ MOC3063 过零隔离</span>
+      <span><i class="sw" style="background:var(--orange)"></i>④ 正半周触发 (SCR1)</span>
+      <span><i class="sw" style="background:var(--red)"></i>⑤ 负半周触发 (SCR2) / 过载故障</span>
+      <span><i class="sw" style="background:var(--teal)"></i>⑥ 强电主加热回路</span>
+    </div>
+
+    <div class="controls">
+      <div class="btn-group">
+        <button class="ctrl" onclick="prevStep()">◀ 上一步</button>
+        <button class="ctrl primary" id="playBtn" onclick="togglePlay()">▶ 自动播放</button>
+        <button class="ctrl" onclick="nextStep()">下一步 ▶</button>
+      </div>
+      <div class="step-badge" id="stepCounter">第 1 / 6 步</div>
+    </div>
+  </div>
+
+  <div class="info-grid">
+    <div class="panel">
+      <h2><span class="pill" id="stepPill">STEP 1</span><span id="stepTitle"></span></h2>
+      <div class="kv"><b>核心动作：</b><span id="stepAction"></span></div>
+      <div class="kv"><b>物理原理：</b><span id="stepWhy"></span></div>
+      <div class="kv"><b>可见现象：</b><span id="stepExpect"></span></div>
+      <div id="warnSlot"></div>
+      <div class="src-box" id="stepSrc"></div>
+    </div>
+    <div class="panel">
+      <h2>关键节点实时读数与万用表判据</h2>
+      <div class="meter-row">
+        <div class="meter"><div class="lbl">弱电 I_LED / I_MOC</div><div class="val" id="m1" style="color:#4ade80">0 mA</div></div>
+        <div class="meter"><div class="lbl">R15 (100Ω) 功耗</div><div class="val" id="m2" style="color:#fbbf24">0 W</div></div>
+        <div class="meter"><div class="lbl">K1–K2 端电压</div><div class="val" id="m3" style="color:#38bdf8">AC 全压</div></div>
+      </div>
+      <div class="kv" style="margin-top:10px"><b>测量点与档位：</b><span id="mPt"></span></div>
+      <div class="kv"><b>正常判据：</b><span id="mPass" style="color:var(--green);font-weight:600"></span></div>
+      <div class="kv"><b>异常判据：</b><span id="mFail" style="color:var(--red);font-weight:600"></span></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const STEPS = [
+  {
+    tab: "1. 待机截止",
+    pill: "状态 A · 待机",
+    color: "#475569",
+    title: "不加热待机：控温板截止，SCR 稳定关断",
+    action: "下位机控温板 DA15 输出高阻/截止（J1-5 未拉低），弱电控制回路无电流。",
+    why: "D2 与 MOC3063 内部红外 LED 无电流 → 光敏双向晶闸管（Pin 4–6）阻断。外部 SCR1/SCR2 门极分别通过 R12(200Ω)、R14(200Ω) 下拉至各自阴极 K1/K2，抑制电网 dv/dt 干扰引起的误导通。",
+    expect: "触发板红色指示灯 D2 熄灭；炉丝无电流（0 A）；K1–K2 两端呈现完整变压器次级交流电压。",
+    warn: "",
+    src: "依据：实物测绘触发板 V2.1；《SHARE2008 操作说明书》p.28（1.2 炉体不能升温：先看触发板指示灯）。",
+    m1: "0 / 0 mA", m2: "0 W", m3: "AC 50~86V",
+    mPt: "万用表直流电压档测 J1-6(+12V) 对 J1-5 压差",
+    mPass: "不加热时压差 ≈ 0V，指示灯 D2 熄灭",
+    mFail: "不加热时 D2 仍常亮 → 控温板输出击穿或线束对地短路；D2 灭但炉温飙升 → MOC3063 或外部 SCR 击穿短路",
+    waveText: "状态：待机截止（I_Load = 0 A）",
+    apply(){
+      resetVisuals();
+      el("ctrlSwitch").setAttribute("fill","#e2e8f0");
+      el("ctrlSwitchTxt").textContent="高阻 (关断)";
+      el("waveOff").setAttribute("opacity","0.9");
+    }
+  },
+  {
+    tab: "2. 弱电触发 (①②)",
+    pill: "① ② 弱电侧",
+    color: "#2e7d32",
+    title: "控温板拉低 J1-5：9.0 mA 驱动红灯与光耦",
+    action: "下位机 PID 输出加热脉冲，拉低控温板 DA15 对应引脚 → 经 RVV 6×0.3mm² 电缆拉低触发板 J1-5。",
+    why: "电流从 +12V(J1-6) → D2(红灯 Vf≈1.8V) → [T1 Pin1-2(Vf≈1.2V) ∥ R9(1kΩ)] → R2(1kΩ) → J1-5(GND)。总电流约 (12-1.8-1.2)/1kΩ = 9.0 mA，其中 R9 分流 1.2 mA 抗漏电干扰，MOC3063 获得 7.8 mA（大于 5 mA 触发阈值，余量 1.56 倍）。",
+    expect: "红色指示灯 D2 点亮；T1 内部红外发光管发射红外光。",
+    warn: "",
+    src: "依据：《下位机底板.pdf》p.1、《温度-SCR 触发.pdf》p.1（Pin 6=+12V 棕线，Pin 1/9/2=口/中/尾）；典型压降估算。",
+    m1: "9.0 / 7.8 mA", m2: "0 W (待过零)", m3: "AC 50~86V",
+    mPt: "直流电压档测 R2(1kΩ) 两端压降，或测 J1-6 对 J1-5",
+    mPass: "J1-6 对 J1-5 ≈ +12V，R2 压降 ≈ 9.0V，D2 亮",
+    mFail: "控温柜加热灯亮但触发板 D2 不亮 → 检查 DA15 至 J1 线束及插头接触（《SHARE2008 说明书》p.28）",
+    waveText: "状态：弱电已触发，等待过零点...",
+    apply(){
+      resetVisuals();
+      el("ctrlSwitch").setAttribute("fill","#bbf7d0");
+      el("ctrlSwitchTxt").textContent="低电平 (导通)";
+      el("ledGlow").setAttribute("opacity","0.95");
+      el("ledBody").setAttribute("fill","#ef4444");
+      el("irLed").setAttribute("fill","#a855f7");
+      el("irRays").setAttribute("opacity","1");
+      el("animLowMain").setAttribute("opacity","0.95");
+      el("animLowShunt").setAttribute("opacity","0.85");
+      el("waveOff").setAttribute("opacity","0.9");
+    }
+  },
+  {
+    tab: "3. 过零检测 (③)",
+    pill: "③ 过零隔离",
+    color: "#7b1fa2",
+    title: "MOC3063 过零检测器（ZC）：零电压附近开通",
+    action: "T1 (MOC3063) 内部红外 LED 导通后，过零检测器 ZC 实时监测 Pin 4–6 间交流电压。",
+    why: "只有当主回路交流电压过零（±20 V 抑制窗口内）时，ZC 才允许内部光敏双向晶闸管导通。这样每次都在电压接近 0 V 时合闸，彻底避免冷态炉丝浪涌电流，并消除对 R/K 型热电偶测温的高频电磁干扰（EMI）。",
+    expect: "MOC3063 在波形图紫色阴影过零窗口内触发导通，实现强弱电 5000 Vrms 光电隔离。",
+    warn: "",
+    src: "依据：实物芯片丝印 MOC3063（Fairchild/onsemi 600V 5mA 过零型光耦双向晶闸管驱动器）。",
+    m1: "9.0 / 7.8 mA", m2: "微秒脉冲", m3: "≈ 0V (过零)",
+    mPt: "断电后二极管档测 MOC3063 Pin 1–2 正向压降，电阻档测 Pin 4–6",
+    mPass: "Pin 1–2 正向 ≈ 1.1~1.2V；未触发时 Pin 4–6 阻值无穷大",
+    mFail: "Pin 4–6 正反向导通/短路 → 光耦击穿，会导致炉温失控（《SHARE2008 说明书》p.29 第 6 条）",
+    waveText: "状态：ZC 过零窗口触发瞬间（±20V 内）",
+    apply(){
+      resetVisuals();
+      el("ctrlSwitch").setAttribute("fill","#bbf7d0");
+      el("ctrlSwitchTxt").textContent="低电平 (导通)";
+      el("ledGlow").setAttribute("opacity","0.95");
+      el("ledBody").setAttribute("fill","#ef4444");
+      el("irLed").setAttribute("fill","#a855f7");
+      el("irRays").setAttribute("opacity","1");
+      el("zcBox").setAttribute("fill","#e9d5ff");
+      el("triacSym").setAttribute("fill","#c084fc");
+      el("animLowMain").setAttribute("opacity","0.85");
+      el("waveCursor").setAttribute("x1","260"); el("waveCursor").setAttribute("x2","260");
+      el("waveCursor").setAttribute("opacity","1");
+      el("waveOff").setAttribute("opacity","0.5");
+    }
+  },
+  {
+    tab: "4. 正半周触发 SCR1 (④)",
+    pill: "④ 正半周",
+    color: "#e65100",
+    title: "交流正半周（K2=A1 为正）：D6 换向，触发 SCR1 导通",
+    action: "交流正半周开始，K2 (=A1) 电位高于 K1 (=A2)，SCR1 处于正向偏置。",
+    why: "触发电流沿橙色路径流动：K2 → D6(1N4007 正向导通，同时把 SCR2 门阴反压钳位在 -0.7V 保护门极) → R15(100Ω 2W 限流) → MOC3063(Pin 4→6) → G1 → SCR1 门阴结 → K1。SCR1 立即擎住导通，K2–K1 压降骤降至 ~1V，触发电流自动截止，大电流经 SCR1 给炉丝加热。",
+    expect: "SCR1 导通发光，炉丝进入正半周加热；R15 仅流过微秒级触发脉冲，几乎不发热。",
+    warn: "",
+    src: "依据：实物 PCB 走线测绘（D6/D7 银环阴极朝 G2/G1、阳极朝 K2/K1）；《真空炉电路图.pdf》p.2 主回路拓扑参考。",
+    m1: "9.0 / 7.8 mA", m2: "< 0.05 W", m3: "≈ 1.0 V (导通)",
+    mPt: "交流电流钳表卡炉丝主线；断电测 D6(1N4007) 正反向压降",
+    mPass: "D6 阳(K2)→阴(G2) 正向 ≈ 0.55V，反向 OL；正半周主回路有加热电流",
+    mFail: "D6 开路或装反 → 正半周无法触发 SCR1，炉区仅半波加热、升温极慢",
+    waveText: "状态：正半周 SCR1 导通（橙色半波加热）",
+    apply(){
+      resetVisuals();
+      el("ctrlSwitch").setAttribute("fill","#bbf7d0");
+      el("ctrlSwitchTxt").textContent="低电平 (导通)";
+      el("ledGlow").setAttribute("opacity","0.95");
+      el("ledBody").setAttribute("fill","#ef4444");
+      el("irLed").setAttribute("fill","#a855f7");
+      el("irRays").setAttribute("opacity","1");
+      el("zcBox").setAttribute("fill","#e9d5ff");
+      el("triacSym").setAttribute("fill","#fb923c");
+      el("d6Poly").setAttribute("fill","#fed7aa");
+      el("animLowMain").setAttribute("opacity","0.75");
+      el("animPosTrig").setAttribute("opacity","0.95");
+      el("animLoadPos").setAttribute("opacity","0.9");
+      el("scr1Glow").setAttribute("opacity","0.95");
+      el("heaterBox").setAttribute("fill","#ffedd5");
+      el("heaterTxt").setAttribute("fill","#c2410c");
+      el("acPolTxt").textContent="K2(+) → K1(-)";
+      el("wavePos").setAttribute("opacity","1");
+      el("waveCursor").setAttribute("x1","145"); el("waveCursor").setAttribute("x2","145");
+      el("waveCursor").setAttribute("opacity","1");
+    }
+  },
+  {
+    tab: "5. 负半周触发 SCR2 (⑤)",
+    pill: "⑤ 负半周",
+    color: "#c62828",
+    title: "交流负半周（K1=A2 为正）：D7 换向，触发 SCR2 导通",
+    action: "交流进入负半周，K1 (=A2) 电位高于 K2 (=A1)，SCR1 过零自然关断，SCR2 正向偏置。",
+    why: "触发电流沿红色路径对称流动：K1 → D7(1N4007 正向导通，同时把 SCR1 门阴反压钳位在 -0.7V) → MOC3063(Pin 6→4) → R15(100Ω 2W 限流) → G2 → SCR2 门阴结 → K2。SCR2 导通后 K1–K2 压降同样跌至 ~1V，两只反并联 SCR 交替导通，实现完整交流全波调功加热。",
+    expect: "SCR2 导通发光，正负半周合成完整正弦波加载到炉丝上，控温平稳无直流偏置。",
+    warn: "",
+    src: "依据：实物 PCB 走线测绘；《真空炉电路图.pdf》p.1/p.2（降压变压器次级 → 功率开关 → 加热炉丝）。",
+    m1: "9.0 / 7.8 mA", m2: "< 0.05 W", m3: "≈ 1.0 V (导通)",
+    mPt: "断电测 D7(1N4007) 正反向压降；通电观察正负半周电流对称性",
+    mPass: "D7 阳(K1)→阴(G1) 正向 ≈ 0.55V，反向 OL；正负半周对称全波导通",
+    mFail: "仅单半周导通会产生直流分量，导致降压变压器偏磁嗡嗡响、发热严重！",
+    waveText: "状态：全波交替导通（SCR1 正半周 + SCR2 负半周）",
+    apply(){
+      resetVisuals();
+      el("ctrlSwitch").setAttribute("fill","#bbf7d0");
+      el("ctrlSwitchTxt").textContent="低电平 (导通)";
+      el("ledGlow").setAttribute("opacity","0.95");
+      el("ledBody").setAttribute("fill","#ef4444");
+      el("irLed").setAttribute("fill","#a855f7");
+      el("irRays").setAttribute("opacity","1");
+      el("zcBox").setAttribute("fill","#e9d5ff");
+      el("triacSym").setAttribute("fill","#f87171");
+      el("d7Poly").setAttribute("fill","#fecaca");
+      el("animLowMain").setAttribute("opacity","0.75");
+      el("animNegTrig").setAttribute("opacity","0.95");
+      el("animLoadNeg").setAttribute("opacity","0.9");
+      el("scr2Glow").setAttribute("opacity","0.95");
+      el("heaterBox").setAttribute("fill","#fee2e2");
+      el("heaterTxt").setAttribute("fill","#b91c1c");
+      el("acPolTxt").textContent="K1(+) → K2(-)";
+      el("wavePos").setAttribute("opacity","0.55");
+      el("waveNeg").setAttribute("opacity","1");
+      el("waveCursor").setAttribute("x1","375"); el("waveCursor").setAttribute("x2","375");
+      el("waveCursor").setAttribute("opacity","1");
+    }
+  },
+  {
+    tab: "6. 实物烧焦故障重现",
+    pill: "故障机理",
+    color: "#c62828",
+    isFault: true,
+    title: "现场烧蚀机理：SCR 开路/门极脱焊 → R25/R22 烧焦与铜箔烧断",
+    action: "模拟实物「炉口 R24/R25 烧焦」「口中 T4/R22 更换及 J5 G2/K2 背面飞线」的典型失效过程。",
+    why: "当外部某只 SCR 开路失效或 G/K 门极引线松脱时，MOC3063 导通后 SCR 无法擎住，K1–K2 电压无法塌陷！变压器次级全压（如 50~86 Vrms）持续加在 R15(100Ω 2W) + MOC3063 + R12(200Ω 2W) 串联支路上——单单 80 Vrms 即可产生超 10~20 W 持续功耗，几秒内烧黑 100Ω/200Ω 电阻、击穿 MOC3063 并烧断 J5 附近铜箔。",
+    expect: "指示灯 D2 亮，但该温区不升温或仅半波升温；触发板 100Ω 电阻（R25/R22）发红冒烟焦黑。",
+    warn: "安全警示：严禁带电拔插 J2~J6 强电门极插头！更换烧毁的触发板前，必须先断开炉体加热主空开并验电，离线测量外部反并联 SCR 门阴/阳阴阻值，确认外部 SCR 未开路/短路后再装机，否则新板通电即再次烧毁。",
+    src: "依据：实物照片烧蚀痕迹（炉口 R24/R25、口中 T4/R22/J5 飞线）；《SHARE2008 操作说明书》p.28（1.2 炉体不能升温）。",
+    m1: "9.0 / 7.8 mA", m2: "15~25 W (超载!)", m3: "全压不塌陷!",
+    mPt: "断电拆下 J2~J6，万用表电阻档测外部 SCR 模块 G1–K1、G2–K2 与 A–K",
+    mPass: "G–K 阻值一般为十几至数十欧（经验值）；A–K 正反向均为无穷大（OL）",
+    mFail: "G–K 开路（OL）或 A–K 击穿短路（≈0Ω）→ 必须先更换外部可控硅模块再装触发板！",
+    waveText: "故障：SCR1 未擎住，触发支路持续承受次级全压过载！",
+    apply(){
+      resetVisuals();
+      el("ctrlSwitch").setAttribute("fill","#bbf7d0");
+      el("ctrlSwitchTxt").textContent="低电平 (导通)";
+      el("ledGlow").setAttribute("opacity","0.95");
+      el("ledBody").setAttribute("fill","#ef4444");
+      el("irLed").setAttribute("fill","#a855f7");
+      el("irRays").setAttribute("opacity","1");
+      el("zcBox").setAttribute("fill","#e9d5ff");
+      el("triacSym").setAttribute("fill","#ef4444");
+      el("scr1OpenX").setAttribute("opacity","1");
+      el("animFault").setAttribute("opacity","0.95");
+      el("r15Hot").setAttribute("opacity","0.95");
+      el("r15Hot").classList.add("hot-glow");
+      el("r15Box").setAttribute("fill","#fca5a5");
+      el("r15Box").setAttribute("stroke","#b91c1c");
+      el("r15Warn").setAttribute("opacity","1");
+      el("r12Box").setAttribute("fill","#fecaca");
+      el("waveOff").setAttribute("opacity","0.85");
+      el("waveStatus").setAttribute("fill","#f87171");
+    }
+  }
+];
+
+const el = id => document.getElementById(id);
+let cur = 0, timer = null;
+
+function resetVisuals(){
+  ["animLowMain","animLowShunt","animPosTrig","animNegTrig","animLoadPos","animLoadNeg","animFault",
+   "ledGlow","scr1Glow","scr2Glow","scr1OpenX","r15Hot","r15Warn","wavePos","waveNeg","waveOff","waveCursor"
+  ].forEach(id => el(id).setAttribute("opacity","0"));
+  el("r15Hot").classList.remove("hot-glow");
+  el("ledBody").setAttribute("fill","#fecaca");
+  el("irLed").setAttribute("fill","#e9d5ff");
+  el("irRays").setAttribute("opacity","0.25");
+  el("zcBox").setAttribute("fill","#fff");
+  el("triacSym").setAttribute("fill","#fff");
+  el("d6Poly").setAttribute("fill","#fff");
+  el("d7Poly").setAttribute("fill","#fff");
+  el("r15Box").setAttribute("fill","#e2e8f0");
+  el("r15Box").setAttribute("stroke","#334155");
+  el("r12Box").setAttribute("fill","#e2e8f0");
+  el("heaterBox").setAttribute("fill","#f1f5f9");
+  el("heaterTxt").setAttribute("fill","#00695c");
+  el("acPolTxt").textContent="AC 50~86V";
+  el("waveStatus").setAttribute("fill","#38bdf8");
+}
+
+function buildTabs(){
+  const box = el("tabs");
+  box.innerHTML = "";
+  STEPS.forEach((s, i) => {
+    const b = document.createElement("button");
+    b.className = "tab" + (s.isFault ? " fault" : "");
+    b.textContent = s.tab;
+    b.onclick = () => { stopPlay(); go(i); };
+    box.appendChild(b);
+  });
+}
+
+function go(i){
+  cur = (i + STEPS.length) % STEPS.length;
+  const s = STEPS[cur];
+  document.querySelectorAll(".tab").forEach((b, idx) => b.classList.toggle("active", idx === cur));
+  el("stepCounter").textContent = `第 ${cur+1} / ${STEPS.length} 步`;
+  el("stepPill").textContent = s.pill;
+  el("stepPill").style.background = s.color;
+  el("stepTitle").textContent = s.title;
+  el("stepAction").textContent = s.action;
+  el("stepWhy").textContent = s.why;
+  el("stepExpect").textContent = s.expect;
+  el("stepSrc").textContent = s.src;
+  el("warnSlot").innerHTML = s.warn ? `<div class="warn-box">⚠ ${s.warn}</div>` : "";
+  el("m1").textContent = s.m1;
+  el("m2").textContent = s.m2;
+  el("m3").textContent = s.m3;
+  el("mPt").textContent = s.mPt;
+  el("mPass").textContent = s.mPass;
+  el("mFail").textContent = s.mFail;
+  el("waveStatus").textContent = s.waveText;
+  s.apply();
+}
+
+function nextStep(){ stopPlay(); go(cur + 1); }
+function prevStep(){ stopPlay(); go(cur - 1); }
+function stopPlay(){
+  if(timer){ clearInterval(timer); timer = null; el("playBtn").textContent = "▶ 自动播放"; }
+}
+function togglePlay(){
+  if(timer){ stopPlay(); return; }
+  el("playBtn").textContent = "⏸ 暂停播放";
+  timer = setInterval(() => go(cur + 1), 3600);
+}
+
+buildTabs();
+go(0);
+</script>
+</body>
+</html>
