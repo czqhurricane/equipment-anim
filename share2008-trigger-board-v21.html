@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
-<title>青岛赛尔 SHARE2008 扩散炉触发板 V2.1 — 工作原理与故障交互动画</title>
+<title>青岛赛尔 SHARE2008 扩散炉触发板 V2.1 &amp; SCR 可控硅工作原理交互动画</title>
 <style>
 :root{
   --bg:#f4f6f9;--card:#ffffff;--ink:#1e293b;--muted:#64748b;--border:#e2e8f0;
@@ -14,28 +14,45 @@ body{margin:0;font:14px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC","Helv
 header{background:#0f172a;color:#fff;padding:12px 18px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
 header h1{margin:0;font-size:16px;font-weight:600}
 header .sub{font-size:12px;color:#94a3b8}
-.wrap{max-width:1080px;margin:14px auto;padding:0 12px 24px}
+.wrap{max-width:1080px;margin:12px auto;padding:0 12px 28px}
+
+/* Top Module Switcher */
+.mode-bar{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap}
+.mode-btn{flex:1;min-width:240px;padding:11px 14px;border-radius:10px;border:2px solid #cbd5e1;background:#fff;color:#334155;cursor:pointer;text-align:left;transition:.15s}
+.mode-btn:hover{border-color:#94a3b8;background:#f8fafc}
+.mode-btn.active{border-color:#1565c0;background:#eff6ff;color:#1e3a8a;box-shadow:0 2px 8px rgba(21,101,192,.12)}
+.mode-btn .mt{font-size:14.5px;font-weight:700;display:block}
+.mode-btn .ms{font-size:12px;color:#64748b;display:block;margin-top:2px}
+.mode-btn.active .ms{color:#1d4ed8}
+
+.section{display:none}.section.active{display:block}
+
 .tabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
 .tab{border:1px solid var(--border);background:#fff;color:var(--ink);padding:7px 12px;border-radius:8px;cursor:pointer;font-size:13px;font-weight:500;transition:.15s}
 .tab:hover{background:#f8fafc}
 .tab.active{background:#0f172a;color:#fff;border-color:#0f172a}
 .tab.fault.active{background:var(--red);border-color:var(--red)}
+
 .stage-card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:12px;box-shadow:0 2px 8px rgba(15,23,42,.05)}
 .svg-wrap{width:100%;overflow-x:auto}
-svg#circuit{width:100%;height:auto;display:block;min-width:680px;background:#fff;border-radius:8px}
+svg.diagram{width:100%;height:auto;display:block;min-width:680px;background:#fff;border-radius:8px}
+
 .controls{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-top:10px;padding-top:10px;border-top:1px solid var(--border)}
-.btn-group{display:flex;gap:6px;flex-wrap:wrap}
+.btn-group{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
 button.ctrl{border:1px solid #cbd5e1;background:#fff;color:#0f172a;padding:6px 12px;border-radius:7px;cursor:pointer;font-size:13px;font-weight:500}
 button.ctrl.primary{background:#1565c0;color:#fff;border-color:#1565c0}
+button.ctrl.active-sub{background:#e65100;color:#fff;border-color:#e65100}
 button.ctrl:hover{filter:brightness(.96)}
 .step-badge{font-size:12px;color:var(--muted);font-weight:600}
+
 .info-grid{display:grid;grid-template-columns:1.25fr 1fr;gap:12px;margin-top:12px}
 @media(max-width:760px){.info-grid{grid-template-columns:1fr}}
 .panel{background:#fff;border:1px solid var(--border);border-radius:10px;padding:13px 15px}
-.panel h2{margin:0 0 8px;font-size:15px;display:flex;align-items:center;gap:8px}
+.panel h2{margin:0 0 8px;font-size:15px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .pill{display:inline-block;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:700;color:#fff}
 .kv{margin:6px 0;font-size:13px}
 .kv b{color:#0f172a}
+.tip-box{margin-top:8px;padding:8px 10px;border-radius:8px;background:#eff6ff;border-left:4px solid var(--blue);color:#1e3a8a;font-size:12.5px}
 .warn-box{margin-top:8px;padding:8px 10px;border-radius:8px;background:#fef2f2;border-left:4px solid var(--red);color:#991b1b;font-size:12.5px}
 .src-box{margin-top:8px;padding:7px 10px;border-radius:8px;background:#f8fafc;border:1px dashed #cbd5e1;color:#475569;font-size:12px}
 .meter-row{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}
@@ -46,324 +63,682 @@ button.ctrl:hover{filter:brightness(.96)}
 .legend span{display:inline-flex;align-items:center;gap:5px}
 .sw{width:14px;height:4px;border-radius:2px;display:inline-block}
 
-/* Animated current flow dashes */
+.slider-bar{display:flex;flex-wrap:wrap;align-items:center;gap:12px;background:#fff7ed;border:1px solid #fed7aa;border-radius:8px;padding:10px 14px;margin-top:10px}
+.slider-bar input[type=range]{flex:1;min-width:180px;accent-color:#e65100;cursor:pointer}
+.duty-readout{font-size:18px;font-weight:800;color:#c2410c;font-family:ui-monospace,monospace;min-width:58px;text-align:right}
+
 @keyframes flowFwd { from { stroke-dashoffset: 28; } to { stroke-dashoffset: 0; } }
-@keyframes flowRev { from { stroke-dashoffset: 0; } to { stroke-dashoffset: 28; } }
 @keyframes pulseHot { 0%,100%{opacity:.55} 50%{opacity:1} }
 .flow-fwd{stroke-dasharray:8 6;animation:flowFwd .65s linear infinite}
-.flow-rev{stroke-dasharray:8 6;animation:flowRev .65s linear infinite}
 .hot-glow{animation:pulseHot .6s ease-in-out infinite}
 </style>
 </head>
 <body>
 <header>
   <div>
-    <h1>青岛赛尔微电子 SHARE2008 扩散炉「触发板 V2.1」工作原理交互动画</h1>
-    <div class="sub">5 温区过零光电隔离反并联 SCR 触发板 · 以 CH1 炉尾（D2 / R9 / R2 / T1 MOC3063 / R12,R15,R14 / D7,D6 / J2）为例</div>
+    <h1>青岛赛尔 SHARE2008 扩散炉「触发板 V2.1」&amp; SCR 可控硅交互原理动画</h1>
+    <div class="sub">先 3 步从零看懂 SCR 可控硅（构造 / 触发自锁 / 过零调功加热），再 6 步看懂触发板 V2.1 完整电路与烧蚀排故</div>
   </div>
-  <div class="sub">依据：实物测绘 + 《下位机底板.pdf》《温度-SCR 触发.pdf》《真空炉电路图.pdf》《SHARE2008 操作说明书》</div>
+  <div class="sub">依据：触发板 V2.1 实物测绘 + SHARE2008 全套图纸与说明书</div>
 </header>
 
 <div class="wrap">
-  <div class="tabs" id="tabs"></div>
+  <!-- Top Mode Switcher -->
+  <div class="mode-bar">
+    <button class="mode-btn active" id="modeBtnA" onclick="switchMode('A')">
+      <span class="mt">一、SCR 可控硅从零看懂（基础原理）</span>
+      <span class="ms">PNPN 内部构造 · 双三极管正反馈自锁 · 门极如何控制 · 拖动滑块体验过零调功加热</span>
+    </button>
+    <button class="mode-btn" id="modeBtnB" onclick="switchMode('B')">
+      <span class="mt">二、触发板 V2.1 完整工作与故障演示（实战电路）</span>
+      <span class="ms">待机截止 · 9mA 弱电驱动 · MOC3063 过零 · 正/负半周 SCR 触发 · 实物烧焦故障重现</span>
+    </button>
+  </div>
 
-  <div class="stage-card">
-    <div class="svg-wrap">
-      <svg id="circuit" viewBox="0 0 980 490" xmlns="http://www.w3.org/2000/svg">
-        <defs>
-          <filter id="glowRed" x="-40%" y="-40%" width="180%" height="180%">
-            <feGaussianBlur stdDeviation="4" result="b"/>
-            <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
-          </filter>
-          <filter id="glowOrange" x="-40%" y="-40%" width="180%" height="180%">
-            <feGaussianBlur stdDeviation="3.5" result="b"/>
-            <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
-          </filter>
-          <marker id="arrOrange" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto">
-            <path d="M0,1 L9,5 L0,9 z" fill="#e65100"/>
-          </marker>
-          <marker id="arrRed" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto">
-            <path d="M0,1 L9,5 L0,9 z" fill="#c62828"/>
-          </marker>
-        </defs>
+  <!-- =================================================================== -->
+  <!-- MODULE A: SCR FUNDAMENTALS                                          -->
+  <!-- =================================================================== -->
+  <div class="section active" id="secA">
+    <div class="tabs" id="scrTabs"></div>
 
-        <!-- Background Zones -->
-        <rect x="14" y="16" width="626" height="328" rx="10" fill="#fafbfc" stroke="#94a3b8" stroke-width="1.4" stroke-dasharray="6 4"/>
-        <text x="26" y="36" font-size="12" font-weight="700" fill="#475569">触发板 V2.1 板内电路（单路，其余 4 路完全对称）</text>
+    <div class="stage-card">
+      <!-- Sub-view A1: Structure (PNPN + Two-Transistor Equivalent + Symbol) -->
+      <div id="scrView0" class="svg-wrap">
+        <svg class="diagram" viewBox="0 0 980 410" xmlns="http://www.w3.org/2000/svg">
+          <rect x="12" y="12" width="308" height="386" rx="10" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.4"/>
+          <text x="166" y="34" text-anchor="middle" font-size="13.5" font-weight="700" fill="#0f172a">1. 物理构造：四层 PNPN 半导体</text>
+          <!-- Anode lead -->
+          <line x1="166" y1="54" x2="166" y2="90" stroke="#c62828" stroke-width="3.5"/>
+          <circle cx="166" cy="54" r="5" fill="#fff" stroke="#c62828" stroke-width="2.5"/>
+          <text x="180" y="59" font-size="12.5" font-weight="700" fill="#c62828">阳极 A (Anode)</text>
+          <!-- P1 N1 P2 N2 layers -->
+          <rect x="96" y="90"  width="140" height="58" fill="#fecaca" stroke="#991b1b" stroke-width="1.8"/>
+          <text x="166" y="124" text-anchor="middle" font-size="18" font-weight="800" fill="#991b1b">P1</text>
+          <rect x="96" y="148" width="140" height="58" fill="#bfdbfe" stroke="#1e40af" stroke-width="1.8"/>
+          <text x="166" y="182" text-anchor="middle" font-size="18" font-weight="800" fill="#1e40af">N1</text>
+          <rect x="96" y="206" width="140" height="58" fill="#fecaca" stroke="#991b1b" stroke-width="1.8"/>
+          <text x="166" y="240" text-anchor="middle" font-size="18" font-weight="800" fill="#991b1b">P2</text>
+          <rect x="96" y="264" width="140" height="58" fill="#bfdbfe" stroke="#1e40af" stroke-width="1.8"/>
+          <text x="166" y="298" text-anchor="middle" font-size="18" font-weight="800" fill="#1e40af">N2</text>
+          <!-- Junction labels J1 J2 J3 -->
+          <text x="86" y="152" text-anchor="end" font-size="11.5" font-weight="700" fill="#2e7d32">J1 (正偏)</text>
+          <line x1="96" y1="206" x2="236" y2="206" stroke="#dc2626" stroke-width="3.5" stroke-dasharray="6 3"/>
+          <text x="86" y="210" text-anchor="end" font-size="11.5" font-weight="700" fill="#dc2626">J2 (反偏阻断!)</text>
+          <text x="86" y="268" text-anchor="end" font-size="11.5" font-weight="700" fill="#2e7d32">J3 (正偏)</text>
+          <!-- Gate lead -->
+          <line x1="236" y1="235" x2="294" y2="235" stroke="#e65100" stroke-width="3.5"/>
+          <circle cx="294" cy="235" r="5" fill="#fff" stroke="#e65100" stroke-width="2.5"/>
+          <text x="272" y="224" text-anchor="middle" font-size="12" font-weight="700" fill="#e65100">门极 G</text>
+          <text x="272" y="253" text-anchor="middle" font-size="10.5" fill="#c2410c">(控制极)</text>
+          <!-- Cathode lead -->
+          <line x1="166" y1="322" x2="166" y2="358" stroke="#1565c0" stroke-width="3.5"/>
+          <circle cx="166" cy="358" r="5" fill="#fff" stroke="#1565c0" stroke-width="2.5"/>
+          <text x="180" y="363" font-size="12.5" font-weight="700" fill="#1565c0">阴极 K (Cathode)</text>
+          <text x="166" y="386" text-anchor="middle" font-size="11" fill="#475569">平时 J2 结像一扇关着的单向闸门，挡住 A→K 大电流</text>
 
-        <!-- Isolation boundary -->
-        <line x1="340" y1="42" x2="340" y2="334" stroke="#7b1fa2" stroke-width="1.4" stroke-dasharray="6 4"/>
-        <text x="332" y="54" text-anchor="end" font-size="11" fill="#1565c0" font-weight="600">◀ 弱电控制侧 (+12V DC)</text>
-        <text x="348" y="54" text-anchor="start" font-size="11" fill="#c62828" font-weight="600">强电触发侧 (AC 门极) ▶</text>
+          <!-- Center: Two-Transistor Equivalent -->
+          <rect x="336" y="12" width="320" height="386" rx="10" fill="#fffbeb" stroke="#fcd34d" stroke-width="1.4"/>
+          <text x="496" y="34" text-anchor="middle" font-size="13.5" font-weight="700" fill="#92400e">2. 核心等效：双三极管正反馈自锁</text>
+          <!-- Top A rail -->
+          <line x1="496" y1="54" x2="496" y2="92" stroke="#c62828" stroke-width="3"/>
+          <circle cx="496" cy="54" r="5" fill="#fff" stroke="#c62828" stroke-width="2.5"/>
+          <text x="510" y="59" font-size="12" font-weight="700" fill="#c62828">阳极 A</text>
+          <!-- Q1 PNP -->
+          <circle cx="468" cy="140" r="32" fill="#fee2e2" stroke="#b91c1c" stroke-width="2"/>
+          <text x="468" y="136" text-anchor="middle" font-size="13" font-weight="800" fill="#991b1b">Q1</text>
+          <text x="468" y="152" text-anchor="middle" font-size="10.5" fill="#991b1b">PNP (P1-N1-P2)</text>
+          <!-- Q2 NPN -->
+          <circle cx="524" cy="260" r="32" fill="#dbeafe" stroke="#1d4ed8" stroke-width="2"/>
+          <text x="524" y="256" text-anchor="middle" font-size="13" font-weight="800" fill="#1e3a8a">Q2</text>
+          <text x="524" y="272" text-anchor="middle" font-size="10.5" fill="#1e3a8a">NPN (N1-P2-N2)</text>
+          <!-- Interconnections -->
+          <path d="M 496 92 L 468 92 L 468 108" stroke="#c62828" stroke-width="2.5" fill="none"/>
+          <!-- Q1 collector -> Q2 base -->
+          <path d="M 468 172 L 468 260 L 492 260" stroke="#e65100" stroke-width="2.8" fill="none"/>
+          <path d="M 468 172 L 468 260 L 492 260" stroke="#f97316" stroke-width="4" fill="none" class="flow-fwd"/>
+          <text x="458" y="220" text-anchor="end" font-size="11" font-weight="700" fill="#c2410c">Q1 喂给 Q2</text>
+          <!-- Q2 collector -> Q1 base -->
+          <path d="M 524 228 L 524 140 L 500 140" stroke="#7b1fa2" stroke-width="2.8" fill="none"/>
+          <path d="M 524 228 L 524 140 L 500 140" stroke="#a855f7" stroke-width="4" fill="none" class="flow-fwd"/>
+          <text x="534" y="188" text-anchor="start" font-size="11" font-weight="700" fill="#7b1fa2">Q2 拉动 Q1</text>
+          <!-- Gate into Q2 base -->
+          <line x1="378" y1="260" x2="468" y2="260" stroke="#e65100" stroke-width="3"/>
+          <circle cx="378" cy="260" r="5" fill="#fff" stroke="#e65100" stroke-width="2.5"/>
+          <text x="378" y="248" text-anchor="middle" font-size="12" font-weight="700" fill="#e65100">门极 G</text>
+          <text x="415" y="278" text-anchor="middle" font-size="10.5" fill="#c2410c">一小股电流点火</text>
+          <!-- Q2 emitter -> K -->
+          <line x1="524" y1="292" x2="524" y2="358" stroke="#1565c0" stroke-width="3"/>
+          <circle cx="524" cy="358" r="5" fill="#fff" stroke="#1565c0" stroke-width="2.5"/>
+          <text x="538" y="363" font-size="12" font-weight="700" fill="#1565c0">阴极 K</text>
+          <text x="496" y="386" text-anchor="middle" font-size="11" fill="#92400e">互相喂大电流 → 雪崩正反馈 → 撤掉 G 极也自锁导通！</text>
 
-        <!-- External Power Stage Box -->
-        <rect x="658" y="16" width="308" height="328" rx="10" fill="#fffef5" stroke="#00695c" stroke-width="1.6"/>
-        <text x="812" y="36" text-anchor="middle" font-size="12" font-weight="700" fill="#00695c">外部强电主回路（反并联 SCR + 变压器 + 炉丝）</text>
+          <!-- Right: Circuit Symbol & Analogy -->
+          <rect x="672" y="12" width="296" height="386" rx="10" fill="#f0fdf4" stroke="#86efac" stroke-width="1.4"/>
+          <text x="820" y="34" text-anchor="middle" font-size="13.5" font-weight="700" fill="#166534">3. 电路符号 &amp; 形象比喻</text>
+          <!-- Symbol -->
+          <line x1="820" y1="74" x2="820" y2="224" stroke="#0f172a" stroke-width="3"/>
+          <polygon points="790,122 850,122 820,174" fill="#fed7aa" stroke="#e65100" stroke-width="2.8"/>
+          <line x1="790" y1="174" x2="850" y2="174" stroke="#e65100" stroke-width="3.6"/>
+          <path d="M 834 174 L 866 206 L 892 206" stroke="#e65100" stroke-width="2.8" fill="none"/>
+          <circle cx="820" cy="74"  r="5" fill="#fff" stroke="#c62828" stroke-width="2.5"/>
+          <circle cx="820" cy="224" r="5" fill="#fff" stroke="#1565c0" stroke-width="2.5"/>
+          <circle cx="892" cy="206" r="5" fill="#fff" stroke="#e65100" stroke-width="2.5"/>
+          <text x="836" y="79"  font-size="13" font-weight="700" fill="#c62828">A (阳极)</text>
+          <text x="836" y="229" font-size="13" font-weight="700" fill="#1565c0">K (阴极)</text>
+          <text x="898" y="210" font-size="13" font-weight="700" fill="#e65100">G (门极)</text>
 
-        <!-- ==================== STATIC BASE WIRES ==================== -->
-        <!-- J1 +12V to D2 -->
-        <path d="M 38 118 L 122 118" stroke="#1565c0" stroke-width="2.6" fill="none"/>
-        <!-- D2 to T1 Pin1 -->
-        <path d="M 164 118 L 284 118" stroke="#334155" stroke-width="2.2" fill="none"/>
-        <!-- Node A down to R9 -->
-        <path d="M 192 118 L 192 178 L 208 178" stroke="#334155" stroke-width="2.2" fill="none"/>
-        <circle cx="192" cy="118" r="3.4" fill="#334155"/>
-        <!-- R9 right to Node B & T1 Pin2 -->
-        <path d="M 260 178 L 284 178" stroke="#334155" stroke-width="2.2" fill="none"/>
-        <circle cx="272" cy="178" r="3.4" fill="#334155"/>
-        <!-- Node B down to R2 -->
-        <path d="M 272 178 L 272 238 L 260 238" stroke="#334155" stroke-width="2.2" fill="none"/>
-        <!-- R2 left to J1-5 -->
-        <path d="M 208 238 L 38 238" stroke="#2e7d32" stroke-width="2.6" fill="none"/>
-
-        <!-- Output side static wires -->
-        <!-- T1 Pin 6 -> G1 rail -> J2 G1 -->
-        <path d="M 396 118 L 636 118" stroke="#334155" stroke-width="2.2" fill="none"/>
-        <!-- R12 (200Ω) tap G1 -> K1 -->
-        <path d="M 432 118 L 432 76 L 454 76 M 510 76 L 636 76" stroke="#334155" stroke-width="2.2" fill="none"/>
-        <circle cx="432" cy="118" r="3.4" fill="#334155"/>
-        <!-- D7 (1N4007) between G1(K) and K1(A) -->
-        <path d="M 538 118 L 538 97 L 552 97 M 588 97 L 604 97 L 604 76" stroke="#334155" stroke-width="2.0" fill="none"/>
-        <circle cx="538" cy="118" r="3.4" fill="#334155"/>
-        <circle cx="604" cy="76" r="3.4" fill="#334155"/>
-
-        <!-- T1 Pin 4 -> R15 (100Ω) -> G2 rail -> J2 G2 -->
-        <path d="M 396 178 L 414 178 M 474 178 L 636 178" stroke="#334155" stroke-width="2.2" fill="none"/>
-        <!-- R14 (200Ω) tap G2 -> K2 -->
-        <path d="M 488 178 L 488 260 L 500 260 M 556 260 L 636 260" stroke="#334155" stroke-width="2.2" fill="none"/>
-        <circle cx="488" cy="178" r="3.4" fill="#334155"/>
-        <!-- D6 (1N4007) between G2(K) and K2(A) -->
-        <path d="M 538 178 L 538 218 L 552 218 M 588 218 L 604 218 L 604 260" stroke="#334155" stroke-width="2.0" fill="none"/>
-        <circle cx="538" cy="178" r="3.4" fill="#334155"/>
-        <circle cx="604" cy="260" r="3.4" fill="#334155"/>
-
-        <!-- External SCR & Heater static wires -->
-        <!-- K1(=A2) top rail & K2(=A1) bottom rail -->
-        <path d="M 644 76 L 928 76 L 928 134" stroke="#00695c" stroke-width="2.8" fill="none"/>
-        <path d="M 644 260 L 928 260 L 928 216" stroke="#00695c" stroke-width="2.8" fill="none"/>
-        <!-- SCR1 vertical stem -->
-        <line x1="726" y1="76" x2="726" y2="260" stroke="#00695c" stroke-width="2.4"/>
-        <circle cx="726" cy="76" r="3.8" fill="#00695c"/><circle cx="726" cy="260" r="3.8" fill="#00695c"/>
-        <!-- SCR2 vertical stem -->
-        <line x1="816" y1="76" x2="816" y2="260" stroke="#00695c" stroke-width="2.4"/>
-        <circle cx="816" cy="76" r="3.8" fill="#00695c"/><circle cx="816" cy="260" r="3.8" fill="#00695c"/>
-        <!-- G1 to SCR1 gate -->
-        <path id="wireG1" d="M 644 118 L 696 118 L 714 134" stroke="#e65100" stroke-width="2.2" fill="none"/>
-        <!-- G2 to SCR2 gate -->
-        <path id="wireG2" d="M 644 178 L 784 178 L 804 196" stroke="#c62828" stroke-width="2.2" fill="none"/>
-
-        <!-- ==================== ANIMATED CURRENT OVERLAYS ==================== -->
-        <!-- 1. Low-voltage control loop (Green) -->
-        <path id="animLowMain" d="M 38 118 L 284 118 L 284 178 L 272 178 L 272 238 L 38 238" stroke="#2e7d32" stroke-width="5" fill="none" opacity="0" class="flow-fwd"/>
-        <path id="animLowShunt" d="M 192 118 L 192 178 L 272 178" stroke="#16a34a" stroke-width="3.2" fill="none" opacity="0" class="flow-fwd"/>
-
-        <!-- 2. Positive Half-Cycle trigger current (Orange): K2 -> D6 -> R15 -> MOC(4->6) -> G1 -> SCR1 -> K1 -->
-        <path id="animPosTrig" d="M 726 260 L 604 260 L 604 218 L 538 218 L 538 178 L 396 178 L 372 178 L 372 118 L 696 118 L 714 134 L 726 134 L 726 76" stroke="#e65100" stroke-width="5.2" fill="none" opacity="0" class="flow-fwd"/>
-
-        <!-- 3. Negative Half-Cycle trigger current (Red): K1 -> D7 -> MOC(6->4) -> R15 -> G2 -> SCR2 -> K2 -->
-        <path id="animNegTrig" d="M 816 76 L 604 76 L 604 97 L 538 97 L 538 118 L 372 118 L 372 178 L 784 178 L 804 196 L 816 196 L 816 260" stroke="#c62828" stroke-width="5.2" fill="none" opacity="0" class="flow-fwd"/>
-
-        <!-- 4. Heavy Load Current (Teal) -->
-        <path id="animLoadPos" d="M 928 216 L 928 260 L 726 260 L 726 76 L 928 76 L 928 134" stroke="#0d9488" stroke-width="6" fill="none" opacity="0" class="flow-fwd"/>
-        <path id="animLoadNeg" d="M 928 134 L 928 76 L 816 76 L 816 260 L 928 260 L 928 216" stroke="#0d9488" stroke-width="6" fill="none" opacity="0" class="flow-fwd"/>
-
-        <!-- 5. Fault Overload Current through R15 + R12 (Flashing Red) -->
-        <path id="animFault" d="M 928 260 L 604 260 L 604 218 L 538 218 L 538 178 L 372 178 L 372 118 L 432 118 L 432 76 L 928 76" stroke="#dc2626" stroke-width="6.5" fill="none" opacity="0" class="flow-fwd"/>
-
-        <!-- ==================== COMPONENTS ==================== -->
-        <!-- J1 terminals -->
-        <circle cx="38" cy="118" r="5" fill="#fff" stroke="#1565c0" stroke-width="2.2"/>
-        <text x="38" y="104" text-anchor="middle" font-size="11" font-weight="700" fill="#1565c0">+12V (J1-6)</text>
-        <circle cx="38" cy="238" r="5" fill="#fff" stroke="#2e7d32" stroke-width="2.2"/>
-        <text x="38" y="260" text-anchor="middle" font-size="11" font-weight="700" fill="#2e7d32" id="j1Label">控温板 J1-5</text>
-        <rect id="ctrlSwitch" x="20" y="270" width="94" height="24" rx="5" fill="#e2e8f0" stroke="#64748b" stroke-width="1.2"/>
-        <text id="ctrlSwitchTxt" x="67" y="286" text-anchor="middle" font-size="11" font-weight="700" fill="#334155">高阻 (关断)</text>
-
-        <!-- Red LED D2 -->
-        <g id="ledGroup">
-          <circle id="ledGlow" cx="143" cy="118" r="18" fill="#ef4444" opacity="0" filter="url(#glowRed)"/>
-          <polygon id="ledBody" points="132,107 132,129 154,118" fill="#fecaca" stroke="#991b1b" stroke-width="2"/>
-          <line x1="154" y1="107" x2="154" y2="129" stroke="#991b1b" stroke-width="2.5"/>
-          <text x="143" y="96" text-anchor="middle" font-size="11.5" font-weight="700" fill="#1e293b">D2 (RED)</text>
-        </g>
-
-        <!-- R9 (1kΩ shunt) & R2 (1kΩ series) -->
-        <rect x="208" y="169" width="52" height="18" rx="2" fill="#dbeafe" stroke="#1e40af" stroke-width="1.6"/>
-        <text x="234" y="163" text-anchor="middle" font-size="11" font-weight="700" fill="#1e293b">R9 1kΩ</text>
-        <text x="234" y="199" text-anchor="middle" font-size="10" fill="#475569" id="r9Txt">分流抗干扰</text>
-
-        <rect x="208" y="229" width="52" height="18" rx="2" fill="#dbeafe" stroke="#1e40af" stroke-width="1.6"/>
-        <text x="234" y="223" text-anchor="middle" font-size="11" font-weight="700" fill="#1e293b">R2 1kΩ</text>
-        <text x="234" y="259" text-anchor="middle" font-size="10" fill="#475569" id="r2Txt">限流电阻</text>
-
-        <!-- MOC3063 Optotriac (T1) -->
-        <rect id="mocBox" x="284" y="88" width="112" height="118" rx="6" fill="#faf5ff" stroke="#7b1fa2" stroke-width="2"/>
-        <text x="340" y="81" text-anchor="middle" font-size="12" font-weight="700" fill="#7b1fa2">T1 MOC3063</text>
-        <text x="278" y="114" text-anchor="end" font-size="10" fill="#64748b">1</text>
-        <text x="278" y="174" text-anchor="end" font-size="10" fill="#64748b">2</text>
-        <text x="402" y="114" text-anchor="start" font-size="10" fill="#64748b">6</text>
-        <text x="402" y="174" text-anchor="start" font-size="10" fill="#64748b">4</text>
-        <!-- Internal IR LED -->
-        <line x1="284" y1="118" x2="306" y2="118" stroke="#334155" stroke-width="1.6"/>
-        <line x1="284" y1="178" x2="306" y2="178" stroke="#334155" stroke-width="1.6"/>
-        <line x1="306" y1="118" x2="306" y2="178" stroke="#334155" stroke-width="1.6"/>
-        <polygon id="irLed" points="298,138 314,138 306,154" fill="#e9d5ff" stroke="#7b1fa2" stroke-width="1.6"/>
-        <line x1="298" y1="154" x2="314" y2="154" stroke="#7b1fa2" stroke-width="2"/>
-        <!-- Light rays -->
-        <g id="irRays" opacity="0.25">
-          <line x1="319" y1="142" x2="335" y2="142" stroke="#9333ea" stroke-width="2" marker-end="url(#arrOrange)"/>
-          <line x1="319" y1="152" x2="335" y2="152" stroke="#9333ea" stroke-width="2" marker-end="url(#arrOrange)"/>
-        </g>
-        <!-- ZC Block -->
-        <rect id="zcBox" x="336" y="133" width="24" height="26" rx="3" fill="#fff" stroke="#7b1fa2" stroke-width="1.6"/>
-        <text x="348" y="150" text-anchor="middle" font-size="10.5" font-weight="700" fill="#7b1fa2">ZC</text>
-        <!-- Internal Phototriac -->
-        <line x1="372" y1="118" x2="396" y2="118" stroke="#334155" stroke-width="1.6"/>
-        <line x1="372" y1="178" x2="396" y2="178" stroke="#334155" stroke-width="1.6"/>
-        <line x1="372" y1="118" x2="372" y2="178" stroke="#334155" stroke-width="1.6"/>
-        <line x1="360" y1="146" x2="370" y2="146" stroke="#7b1fa2" stroke-width="1.5"/>
-        <polygon id="triacSym" points="365,134 379,134 372,158" fill="#fff" stroke="#334155" stroke-width="1.5"/>
-        <text x="340" y="218" text-anchor="middle" font-size="10" fill="#64748b">Pin 3,5 = NC</text>
-
-        <!-- Power Resistors R12(200Ω), R15(100Ω), R14(200Ω) -->
-        <rect id="r12Box" x="454" y="67" width="56" height="18" rx="3" fill="#e2e8f0" stroke="#334155" stroke-width="1.6"/>
-        <text x="482" y="61" text-anchor="middle" font-size="11" font-weight="700" fill="#1e293b">R12 200Ω 2W</text>
-
-        <g id="r15Group">
-          <rect id="r15Hot" x="408" y="162" width="72" height="32" rx="8" fill="#ef4444" opacity="0" filter="url(#glowRed)"/>
-          <rect id="r15Box" x="414" y="169" width="60" height="18" rx="3" fill="#e2e8f0" stroke="#334155" stroke-width="1.8"/>
-          <text x="444" y="162" text-anchor="middle" font-size="11" font-weight="700" fill="#1e293b">R15 100Ω 2W</text>
-          <text id="r15Warn" x="444" y="201" text-anchor="middle" font-size="10.5" font-weight="700" fill="#dc2626" opacity="0">过载烧焦!</text>
-        </g>
-
-        <rect id="r14Box" x="500" y="251" width="56" height="18" rx="3" fill="#e2e8f0" stroke="#334155" stroke-width="1.6"/>
-        <text x="528" y="282" text-anchor="middle" font-size="11" font-weight="700" fill="#1e293b">R14 200Ω 2W</text>
-
-        <!-- Diodes D7 & D6 (1N4007, Cathode left -> Anode right) -->
-        <g id="d7Sym">
-          <polygon id="d7Poly" points="582,88 582,106 562,97" fill="#fff" stroke="#334155" stroke-width="1.8"/>
-          <line x1="562" y1="88" x2="562" y2="106" stroke="#334155" stroke-width="2.4"/>
-          <text x="572" y="84" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1e293b">D7 1N4007</text>
-        </g>
-        <g id="d6Sym">
-          <polygon id="d6Poly" points="582,209 582,227 562,218" fill="#fff" stroke="#334155" stroke-width="1.8"/>
-          <line x1="562" y1="209" x2="562" y2="227" stroke="#334155" stroke-width="2.4"/>
-          <text x="572" y="241" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1e293b">D6 1N4007</text>
-        </g>
-
-        <!-- J2 Output Connector Terminals -->
-        <g>
-          <circle cx="640" cy="76"  r="4.5" fill="#fff" stroke="#00695c" stroke-width="2"/><text x="640" y="66" text-anchor="middle" font-size="10.5" font-weight="700" fill="#00695c">K1</text>
-          <circle cx="640" cy="118" r="4.5" fill="#fff" stroke="#00695c" stroke-width="2"/><text x="640" y="109" text-anchor="middle" font-size="10.5" font-weight="700" fill="#00695c">G1</text>
-          <circle cx="640" cy="178" r="4.5" fill="#fff" stroke="#00695c" stroke-width="2"/><text x="640" y="169" text-anchor="middle" font-size="10.5" font-weight="700" fill="#00695c">G2</text>
-          <circle cx="640" cy="260" r="4.5" fill="#fff" stroke="#00695c" stroke-width="2"/><text x="640" y="279" text-anchor="middle" font-size="10.5" font-weight="700" fill="#00695c">K2</text>
-        </g>
-
-        <!-- External SCR1 (Up: A1 bottom -> K1 top) -->
-        <g id="scr1Group">
-          <circle id="scr1Glow" cx="726" cy="148" r="22" fill="#f97316" opacity="0" filter="url(#glowOrange)"/>
-          <polygon id="scr1Poly" points="712,162 740,162 726,134" fill="#ffedd5" stroke="#e65100" stroke-width="2"/>
-          <line x1="712" y1="134" x2="740" y2="134" stroke="#e65100" stroke-width="2.6"/>
-          <text x="746" y="152" font-size="12" font-weight="700" fill="#e65100">SCR1</text>
-          <!-- Fault X mark -->
-          <g id="scr1OpenX" opacity="0">
-            <line x1="708" y1="128" x2="744" y2="168" stroke="#dc2626" stroke-width="4"/>
-            <line x1="744" y1="128" x2="708" y2="168" stroke="#dc2626" stroke-width="4"/>
-            <text x="726" y="182" text-anchor="middle" font-size="11" font-weight="700" fill="#dc2626">开路/脱焊!</text>
-          </g>
-        </g>
-
-        <!-- External SCR2 (Down: A2 top -> K2 bottom) -->
-        <g id="scr2Group">
-          <circle id="scr2Glow" cx="816" cy="182" r="22" fill="#ef4444" opacity="0" filter="url(#glowRed)"/>
-          <polygon id="scr2Poly" points="802,168 830,168 816,196" fill="#fee2e2" stroke="#c62828" stroke-width="2"/>
-          <line x1="802" y1="196" x2="830" y2="196" stroke="#c62828" stroke-width="2.6"/>
-          <text x="836" y="186" font-size="12" font-weight="700" fill="#c62828">SCR2</text>
-        </g>
-
-        <!-- Heater Coil + AC Transformer Secondary -->
-        <rect id="heaterBox" x="896" y="134" width="62" height="36" rx="6" fill="#f1f5f9" stroke="#00695c" stroke-width="2"/>
-        <text id="heaterTxt" x="927" y="156" text-anchor="middle" font-size="12" font-weight="700" fill="#00695c">加热炉丝</text>
-        <line x1="928" y1="170" x2="928" y2="180" stroke="#00695c" stroke-width="2.4"/>
-        <rect x="896" y="180" width="62" height="36" rx="6" fill="#fff" stroke="#00695c" stroke-width="2"/>
-        <text x="927" y="196" text-anchor="middle" font-size="10.5" font-weight="700" fill="#00695c">变压器次级</text>
-        <text id="acPolTxt" x="927" y="210" text-anchor="middle" font-size="10" fill="#475569">AC 50~86V</text>
-
-        <!-- ==================== BOTTOM LIVE OSCILLOSCOPE ==================== -->
-        <rect x="14" y="356" width="952" height="122" rx="10" fill="#0f172a"/>
-        <text x="28" y="376" font-size="12" font-weight="700" fill="#e2e8f0">实时波形示波器：交流电源电压 V_AC（虚线） / 炉丝负载电流 I_Load（实线） / 过零窗口 ZC</text>
-        <line x1="30" y1="426" x2="950" y2="426" stroke="#334155" stroke-width="1" stroke-dasharray="4 4"/>
-        <!-- ZC windows -->
-        <rect x="30"  y="386" width="26" height="80" fill="#a855f7" opacity="0.18"/>
-        <rect x="247" y="386" width="26" height="80" fill="#a855f7" opacity="0.18"/>
-        <rect x="477" y="386" width="26" height="80" fill="#a855f7" opacity="0.18"/>
-        <rect x="707" y="386" width="26" height="80" fill="#a855f7" opacity="0.18"/>
-        <!-- Sine reference V_AC (2 full cycles) -->
-        <path d="M 30 426 Q 145 346 260 426 T 490 426 T 720 426 T 950 426" stroke="#64748b" stroke-width="2" stroke-dasharray="5 4" fill="none"/>
-        <!-- Active Load waveform paths (toggled by JS) -->
-        <path id="wavePos" d="M 30 426 Q 145 346 260 426 M 490 426 Q 605 346 720 426" stroke="#f97316" stroke-width="3.6" fill="none" opacity="0"/>
-        <path id="waveNeg" d="M 260 426 Q 375 506 490 426 M 720 426 Q 835 506 950 426" stroke="#ef4444" stroke-width="3.6" fill="none" opacity="0"/>
-        <path id="waveOff" d="M 30 426 L 950 426" stroke="#22c55e" stroke-width="2.2" fill="none" opacity="0.7"/>
-        <!-- Phase cursor -->
-        <line id="waveCursor" x1="145" y1="384" x2="145" y2="468" stroke="#38bdf8" stroke-width="2" opacity="0"/>
-        <text id="waveStatus" x="944" y="376" text-anchor="end" font-size="11.5" font-weight="700" fill="#38bdf8">状态：待机截止</text>
-      </svg>
-    </div>
-
-    <div class="legend">
-      <span><i class="sw" style="background:var(--blue)"></i>① +12V 公共供电</span>
-      <span><i class="sw" style="background:var(--green)"></i>② 弱电触发回路 (9.0 mA)</span>
-      <span><i class="sw" style="background:var(--purple)"></i>③ MOC3063 过零隔离</span>
-      <span><i class="sw" style="background:var(--orange)"></i>④ 正半周触发 (SCR1)</span>
-      <span><i class="sw" style="background:var(--red)"></i>⑤ 负半周触发 (SCR2) / 过载故障</span>
-      <span><i class="sw" style="background:var(--teal)"></i>⑥ 强电主加热回路</span>
-    </div>
-
-    <div class="controls">
-      <div class="btn-group">
-        <button class="ctrl" onclick="prevStep()">◀ 上一步</button>
-        <button class="ctrl primary" id="playBtn" onclick="togglePlay()">▶ 自动播放</button>
-        <button class="ctrl" onclick="nextStep()">下一步 ▶</button>
+          <!-- Analogy Box -->
+          <rect x="688" y="252" width="264" height="128" rx="8" fill="#fff" stroke="#bbf7d0" stroke-width="1.4"/>
+          <text x="820" y="274" text-anchor="middle" font-size="12.5" font-weight="700" fill="#166534">一句话记住 SCR 可控硅</text>
+          <text x="700" y="298" font-size="11.8" fill="#1e293b">• 像一只「带门闩的单向电子水阀」：</text>
+          <text x="700" y="318" font-size="11.8" fill="#1e293b">• 单向：只允许大电流从 A → K 流过；</text>
+          <text x="700" y="338" font-size="11.8" fill="#1e293b">• 触发：G 给几微秒小电流，门闩啪地锁开；</text>
+          <text x="700" y="358" font-size="11.8" fill="#1e293b">• 关断：G 关不掉它！必须等交流电过零</text>
+          <text x="710" y="373" font-size="11.8" fill="#1e293b">断流，水阀才会自动弹回关闭。</text>
+        </svg>
       </div>
-      <div class="step-badge" id="stepCounter">第 1 / 6 步</div>
+
+      <!-- Sub-view A2: How SCR is Controlled (4 Interactive States) -->
+      <div id="scrView1" class="svg-wrap" style="display:none">
+        <div class="btn-group" style="margin-bottom:8px">
+          <span style="font-size:12.5px;font-weight:700;color:#475569">点击体验 SCR 四个工作阶段：</span>
+          <button class="ctrl active-sub" id="ctrlSt0" onclick="setScrState(0)">① 正向阻断 (G=0)</button>
+          <button class="ctrl" id="ctrlSt1" onclick="setScrState(1)">② 门极脉冲触发 (G 给小电流)</button>
+          <button class="ctrl" id="ctrlSt2" onclick="setScrState(2)">③ 撤掉 G 极仍自锁导通!</button>
+          <button class="ctrl" id="ctrlSt3" onclick="setScrState(3)">④ 交流过零自动关断</button>
+        </div>
+        <svg class="diagram" viewBox="0 0 980 340" xmlns="http://www.w3.org/2000/svg">
+          <!-- Main loop -->
+          <rect x="20" y="20" width="940" height="300" rx="10" fill="#fafbfc" stroke="#cbd5e1" stroke-width="1.4"/>
+          <text id="stTitleSvg" x="490" y="44" text-anchor="middle" font-size="14" font-weight="700" fill="#0f172a">阶段 ①：正向阻断（阳极虽有电压，但门极未触发，主回路断开）</text>
+
+          <!-- Power supply left -->
+          <circle cx="120" cy="175" r="36" fill="#fff" stroke="#00695c" stroke-width="2.5"/>
+          <text x="120" y="170" text-anchor="middle" font-size="12" font-weight="700" fill="#00695c">交流电源</text>
+          <text id="stAcLbl" x="120" y="188" text-anchor="middle" font-size="11" font-weight="700" fill="#c62828">上(+) 下(-)</text>
+
+          <!-- Static loop wires -->
+          <path d="M 120 139 L 120 82 L 420 82 M 560 82 L 830 82 L 830 135 M 830 215 L 830 272 L 120 272 L 120 211" stroke="#334155" stroke-width="3" fill="none"/>
+
+          <!-- Animated big load current -->
+          <path id="stMainFlow" d="M 120 139 L 120 82 L 830 82 L 830 272 L 120 272 L 120 211" stroke="#0d9488" stroke-width="6.5" fill="none" opacity="0" class="flow-fwd"/>
+
+          <!-- SCR in center top -->
+          <circle id="stScrGlow" cx="490" cy="82" r="34" fill="#f97316" opacity="0" filter="url(#glowOrange)"/>
+          <line x1="420" y1="82" x2="560" y2="82" stroke="#0f172a" stroke-width="3"/>
+          <polygon id="stScrPoly" points="462,56 462,108 518,82" fill="#e2e8f0" stroke="#334155" stroke-width="2.8"/>
+          <line x1="518" y1="56" x2="518" y2="108" stroke="#334155" stroke-width="3.6"/>
+          <text x="448" y="64" text-anchor="end" font-size="12" font-weight="700" fill="#c62828">A</text>
+          <text x="530" y="64" text-anchor="start" font-size="12" font-weight="700" fill="#1565c0">K</text>
+          <text id="stScrTag" x="490" y="126" text-anchor="middle" font-size="12" font-weight="700" fill="#64748b">SCR：关断 (阻断)</text>
+
+          <!-- Gate trigger circuit below SCR -->
+          <path d="M 518 96 L 548 148 L 548 195 L 430 195 L 430 155" stroke="#e65100" stroke-width="2.4" fill="none"/>
+          <path id="stGateFlow" d="M 430 195 L 548 195 L 548 148 L 518 96" stroke="#f97316" stroke-width="5" fill="none" opacity="0" class="flow-fwd"/>
+          <rect id="stGateBtn" x="358" y="150" width="144" height="36" rx="8" fill="#e2e8f0" stroke="#64748b" stroke-width="1.6"/>
+          <text id="stGateTxt" x="430" y="172" text-anchor="middle" font-size="12" font-weight="700" fill="#334155">门极 G：0 mA (无触发)</text>
+
+          <!-- Heater load on right -->
+          <rect id="stHeater" x="782" y="135" width="96" height="80" rx="10" fill="#f1f5f9" stroke="#00695c" stroke-width="2.4"/>
+          <text id="stHeaterTxt" x="830" y="170" text-anchor="middle" font-size="13" font-weight="700" fill="#00695c">加热炉丝</text>
+          <text id="stHeaterI" x="830" y="192" text-anchor="middle" font-size="12" font-weight="700" fill="#64748b">I = 0 A</text>
+
+          <!-- Big explanatory callout inside SVG -->
+          <rect x="210" y="216" width="520" height="44" rx="8" fill="#fff" stroke="#cbd5e1" stroke-width="1.2"/>
+          <text id="stNoteSvg" x="470" y="242" text-anchor="middle" font-size="12.5" font-weight="600" fill="#1e293b">此时 A–K 间承受全部电源电压，主电流为 0，炉丝不发热。</text>
+        </svg>
+      </div>
+
+      <!-- Sub-view A3: How SCR Controls Heating Power (Anti-Parallel + Interactive Duty Slider!) -->
+      <div id="scrView2" class="svg-wrap" style="display:none">
+        <div class="slider-bar">
+          <span style="font-weight:700;color:#9a3412">拖动调节温控 PID 输出功率（过零周波调功占空比）：</span>
+          <input type="range" id="dutySlider" min="0" max="100" step="10" value="60" oninput="renderDuty(+this.value)">
+          <span class="duty-readout" id="dutyVal">60%</span>
+        </div>
+        <svg class="diagram" viewBox="0 0 980 355" xmlns="http://www.w3.org/2000/svg" style="margin-top:8px">
+          <rect x="12" y="12" width="956" height="330" rx="10" fill="#0f172a"/>
+          <text x="28" y="36" font-size="13" font-weight="700" fill="#e2e8f0">过零周波调功原理（10 个交流整周期 = 0.2 秒窗口，每周期 20 ms / 50 Hz）</text>
+          <text id="dutySummarySvg" x="952" y="36" text-anchor="end" font-size="12.5" font-weight="700" fill="#fb923c">10 个完整周期中导通 6 个 → 平均加热功率 60%</text>
+
+          <!-- Row 1: Control signal from 控温板 -->
+          <text x="28" y="68" font-size="11.5" fill="#4ade80" font-weight="700">1. 控温板触发脉冲 (触发板红灯 D1~D5)：</text>
+          <g id="dutyCtrlG"></g>
+
+          <!-- Row 2: 10 AC full cycles across heater -->
+          <text x="28" y="142" font-size="11.5" fill="#38bdf8" font-weight="700">2. 加载到炉丝上的交流全波电流（橙=正半周 SCR1，红=负半周 SCR2，灰=关断）：</text>
+          <line x1="28" y1="204" x2="740" y2="204" stroke="#334155" stroke-width="1" stroke-dasharray="4 4"/>
+          <g id="dutyWaveG"></g>
+
+          <!-- Right Furnace Visual Indicator -->
+          <rect x="760" y="64" width="192" height="256" rx="10" fill="#1e293b" stroke="#475569" stroke-width="1.4"/>
+          <text x="856" y="88" text-anchor="middle" font-size="12.5" font-weight="700" fill="#e2e8f0">炉膛加热状态</text>
+          <!-- Glowing furnace coil -->
+          <rect id="furnGlow" x="786" y="106" width="140" height="86" rx="10" fill="#ea580c" opacity="0.6"/>
+          <path d="M 796 149 Q 806 120 816 149 T 836 149 T 856 149 T 876 149 T 896 149 T 916 149" stroke="#fff7ed" stroke-width="4" fill="none"/>
+          <text id="furnPct" x="856" y="218" text-anchor="middle" font-size="22" font-weight="800" fill="#fb923c">60% 功率</text>
+          <text id="furnDesc" x="856" y="242" text-anchor="middle" font-size="11.5" fill="#cbd5e1">中等功率保温/缓升</text>
+          <text x="856" y="274" text-anchor="middle" font-size="10.5" fill="#94a3b8">因炉体热惯性极大，</text>
+          <text x="856" y="290" text-anchor="middle" font-size="10.5" fill="#94a3b8">整波通断可实现 0.1℃</text>
+          <text x="856" y="306" text-anchor="middle" font-size="10.5" fill="#94a3b8">级平稳控温且无 EMI!</text>
+
+          <!-- Bottom note comparing Zero-Cross vs Phase-Angle -->
+          <rect x="28" y="264" width="714" height="56" rx="8" fill="#1e293b" stroke="#334155"/>
+          <text x="40" y="286" font-size="11.8" font-weight="700" fill="#c084fc">为什么扩散炉必须用「反并联双 SCR + 过零周波调功」？</text>
+          <text x="40" y="306" font-size="11.2" fill="#cbd5e1">① 反并联（SCR1正半周 + SCR2负半周）保证无直流偏置，降压变压器不饱和；② MOC3063 过零整波通断，不切波、不干扰 R/K 型热电偶测温。</text>
+        </svg>
+      </div>
+
+      <div class="controls">
+        <div class="btn-group">
+          <button class="ctrl" onclick="goScr(scrCur - 1)">◀ 上一节</button>
+          <button class="ctrl primary" onclick="goScr(scrCur + 1)">下一节 ▶</button>
+          <button class="ctrl" onclick="switchMode('B')" style="border-color:#1565c0;color:#1565c0">看懂了 → 进入触发板 V2.1 实战电路 ▶</button>
+        </div>
+        <div class="step-badge" id="scrCounter">基础篇 第 1 / 3 节</div>
+      </div>
+    </div>
+
+    <div class="info-grid">
+      <div class="panel">
+        <h2><span class="pill" id="scrPill" style="background:var(--blue)">SCR 构造</span><span id="scrTitle"></span></h2>
+        <div class="kv" id="scrBody1"></div>
+        <div class="kv" id="scrBody2"></div>
+        <div class="tip-box" id="scrTip"></div>
+      </div>
+      <div class="panel">
+        <h2>在 SHARE2008 扩散炉中的直接对应</h2>
+        <div class="kv" id="scrMap1"></div>
+        <div class="kv" id="scrMap2"></div>
+        <div class="src-box" id="scrSrc"></div>
+      </div>
     </div>
   </div>
 
-  <div class="info-grid">
-    <div class="panel">
-      <h2><span class="pill" id="stepPill">STEP 1</span><span id="stepTitle"></span></h2>
-      <div class="kv"><b>核心动作：</b><span id="stepAction"></span></div>
-      <div class="kv"><b>物理原理：</b><span id="stepWhy"></span></div>
-      <div class="kv"><b>可见现象：</b><span id="stepExpect"></span></div>
-      <div id="warnSlot"></div>
-      <div class="src-box" id="stepSrc"></div>
-    </div>
-    <div class="panel">
-      <h2>关键节点实时读数与万用表判据</h2>
-      <div class="meter-row">
-        <div class="meter"><div class="lbl">弱电 I_LED / I_MOC</div><div class="val" id="m1" style="color:#4ade80">0 mA</div></div>
-        <div class="meter"><div class="lbl">R15 (100Ω) 功耗</div><div class="val" id="m2" style="color:#fbbf24">0 W</div></div>
-        <div class="meter"><div class="lbl">K1–K2 端电压</div><div class="val" id="m3" style="color:#38bdf8">AC 全压</div></div>
+  <!-- =================================================================== -->
+  <!-- MODULE B: TRIGGER BOARD V2.1 FULL CIRCUIT & FAULT DEMO              -->
+  <!-- =================================================================== -->
+  <div class="section" id="secB">
+    <div class="tabs" id="tabs"></div>
+
+    <div class="stage-card">
+      <div class="svg-wrap">
+        <svg id="circuit" class="diagram" viewBox="0 0 980 490" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <filter id="glowRed" x="-40%" y="-40%" width="180%" height="180%">
+              <feGaussianBlur stdDeviation="4" result="b"/>
+              <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+            </filter>
+            <filter id="glowOrange" x="-40%" y="-40%" width="180%" height="180%">
+              <feGaussianBlur stdDeviation="3.5" result="b"/>
+              <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+            </filter>
+            <marker id="arrOrange" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M0,1 L9,5 L0,9 z" fill="#e65100"/>
+            </marker>
+          </defs>
+
+          <rect x="14" y="16" width="626" height="328" rx="10" fill="#fafbfc" stroke="#94a3b8" stroke-width="1.4" stroke-dasharray="6 4"/>
+          <text x="26" y="36" font-size="12" font-weight="700" fill="#475569">触发板 V2.1 板内电路（以 CH1 炉尾为例，其余 4 路完全对称）</text>
+
+          <line x1="340" y1="42" x2="340" y2="334" stroke="#7b1fa2" stroke-width="1.4" stroke-dasharray="6 4"/>
+          <text x="332" y="54" text-anchor="end" font-size="11" fill="#1565c0" font-weight="600">◀ 弱电控制侧 (+12V DC)</text>
+          <text x="348" y="54" text-anchor="start" font-size="11" fill="#c62828" font-weight="600">强电触发侧 (AC 门极) ▶</text>
+
+          <rect x="658" y="16" width="308" height="328" rx="10" fill="#fffef5" stroke="#00695c" stroke-width="1.6"/>
+          <text x="812" y="36" text-anchor="middle" font-size="12" font-weight="700" fill="#00695c">外部强电主回路（反并联 SCR + 变压器 + 炉丝）</text>
+
+          <!-- Static base wires -->
+          <path d="M 38 118 L 122 118" stroke="#1565c0" stroke-width="2.6" fill="none"/>
+          <path d="M 164 118 L 284 118" stroke="#334155" stroke-width="2.2" fill="none"/>
+          <path d="M 192 118 L 192 178 L 208 178" stroke="#334155" stroke-width="2.2" fill="none"/>
+          <circle cx="192" cy="118" r="3.4" fill="#334155"/>
+          <path d="M 260 178 L 284 178" stroke="#334155" stroke-width="2.2" fill="none"/>
+          <circle cx="272" cy="178" r="3.4" fill="#334155"/>
+          <path d="M 272 178 L 272 238 L 260 238" stroke="#334155" stroke-width="2.2" fill="none"/>
+          <path d="M 208 238 L 38 238" stroke="#2e7d32" stroke-width="2.6" fill="none"/>
+
+          <path d="M 396 118 L 636 118" stroke="#334155" stroke-width="2.2" fill="none"/>
+          <path d="M 432 118 L 432 76 L 454 76 M 510 76 L 636 76" stroke="#334155" stroke-width="2.2" fill="none"/>
+          <circle cx="432" cy="118" r="3.4" fill="#334155"/>
+          <path d="M 538 118 L 538 97 L 552 97 M 588 97 L 604 97 L 604 76" stroke="#334155" stroke-width="2.0" fill="none"/>
+          <circle cx="538" cy="118" r="3.4" fill="#334155"/>
+          <circle cx="604" cy="76" r="3.4" fill="#334155"/>
+
+          <path d="M 396 178 L 414 178 M 474 178 L 636 178" stroke="#334155" stroke-width="2.2" fill="none"/>
+          <path d="M 488 178 L 488 260 L 500 260 M 556 260 L 636 260" stroke="#334155" stroke-width="2.2" fill="none"/>
+          <circle cx="488" cy="178" r="3.4" fill="#334155"/>
+          <path d="M 538 178 L 538 218 L 552 218 M 588 218 L 604 218 L 604 260" stroke="#334155" stroke-width="2.0" fill="none"/>
+          <circle cx="538" cy="178" r="3.4" fill="#334155"/>
+          <circle cx="604" cy="260" r="3.4" fill="#334155"/>
+
+          <path d="M 644 76 L 928 76 L 928 134" stroke="#00695c" stroke-width="2.8" fill="none"/>
+          <path d="M 644 260 L 928 260 L 928 216" stroke="#00695c" stroke-width="2.8" fill="none"/>
+          <line x1="726" y1="76" x2="726" y2="260" stroke="#00695c" stroke-width="2.4"/>
+          <circle cx="726" cy="76" r="3.8" fill="#00695c"/><circle cx="726" cy="260" r="3.8" fill="#00695c"/>
+          <line x1="816" y1="76" x2="816" y2="260" stroke="#00695c" stroke-width="2.4"/>
+          <circle cx="816" cy="76" r="3.8" fill="#00695c"/><circle cx="816" cy="260" r="3.8" fill="#00695c"/>
+          <path d="M 644 118 L 696 118 L 714 134" stroke="#e65100" stroke-width="2.2" fill="none"/>
+          <path d="M 644 178 L 784 178 L 804 196" stroke="#c62828" stroke-width="2.2" fill="none"/>
+
+          <!-- Animated overlays -->
+          <path id="animLowMain" d="M 38 118 L 284 118 L 284 178 L 272 178 L 272 238 L 38 238" stroke="#2e7d32" stroke-width="5" fill="none" opacity="0" class="flow-fwd"/>
+          <path id="animLowShunt" d="M 192 118 L 192 178 L 272 178" stroke="#16a34a" stroke-width="3.2" fill="none" opacity="0" class="flow-fwd"/>
+          <path id="animPosTrig" d="M 726 260 L 604 260 L 604 218 L 538 218 L 538 178 L 396 178 L 372 178 L 372 118 L 696 118 L 714 134 L 726 134 L 726 76" stroke="#e65100" stroke-width="5.2" fill="none" opacity="0" class="flow-fwd"/>
+          <path id="animNegTrig" d="M 816 76 L 604 76 L 604 97 L 538 97 L 538 118 L 372 118 L 372 178 L 784 178 L 804 196 L 816 196 L 816 260" stroke="#c62828" stroke-width="5.2" fill="none" opacity="0" class="flow-fwd"/>
+          <path id="animLoadPos" d="M 928 216 L 928 260 L 726 260 L 726 76 L 928 76 L 928 134" stroke="#0d9488" stroke-width="6" fill="none" opacity="0" class="flow-fwd"/>
+          <path id="animLoadNeg" d="M 928 134 L 928 76 L 816 76 L 816 260 L 928 260 L 928 216" stroke="#0d9488" stroke-width="6" fill="none" opacity="0" class="flow-fwd"/>
+          <path id="animFault" d="M 928 260 L 604 260 L 604 218 L 538 218 L 538 178 L 372 178 L 372 118 L 432 118 L 432 76 L 928 76" stroke="#dc2626" stroke-width="6.5" fill="none" opacity="0" class="flow-fwd"/>
+
+          <!-- Components -->
+          <circle cx="38" cy="118" r="5" fill="#fff" stroke="#1565c0" stroke-width="2.2"/>
+          <text x="38" y="104" text-anchor="middle" font-size="11" font-weight="700" fill="#1565c0">+12V (J1-6)</text>
+          <circle cx="38" cy="238" r="5" fill="#fff" stroke="#2e7d32" stroke-width="2.2"/>
+          <text x="38" y="260" text-anchor="middle" font-size="11" font-weight="700" fill="#2e7d32">控温板 J1-5</text>
+          <rect id="ctrlSwitch" x="20" y="270" width="94" height="24" rx="5" fill="#e2e8f0" stroke="#64748b" stroke-width="1.2"/>
+          <text id="ctrlSwitchTxt" x="67" y="286" text-anchor="middle" font-size="11" font-weight="700" fill="#334155">高阻 (关断)</text>
+
+          <g>
+            <circle id="ledGlow" cx="143" cy="118" r="18" fill="#ef4444" opacity="0" filter="url(#glowRed)"/>
+            <polygon id="ledBody" points="132,107 132,129 154,118" fill="#fecaca" stroke="#991b1b" stroke-width="2"/>
+            <line x1="154" y1="107" x2="154" y2="129" stroke="#991b1b" stroke-width="2.5"/>
+            <text x="143" y="96" text-anchor="middle" font-size="11.5" font-weight="700" fill="#1e293b">D2 (RED)</text>
+          </g>
+
+          <rect x="208" y="169" width="52" height="18" rx="2" fill="#dbeafe" stroke="#1e40af" stroke-width="1.6"/>
+          <text x="234" y="163" text-anchor="middle" font-size="11" font-weight="700" fill="#1e293b">R9 1kΩ</text>
+          <text x="234" y="199" text-anchor="middle" font-size="10" fill="#475569">分流抗干扰</text>
+          <rect x="208" y="229" width="52" height="18" rx="2" fill="#dbeafe" stroke="#1e40af" stroke-width="1.6"/>
+          <text x="234" y="223" text-anchor="middle" font-size="11" font-weight="700" fill="#1e293b">R2 1kΩ</text>
+          <text x="234" y="259" text-anchor="middle" font-size="10" fill="#475569">限流电阻</text>
+
+          <rect x="284" y="88" width="112" height="118" rx="6" fill="#faf5ff" stroke="#7b1fa2" stroke-width="2"/>
+          <text x="340" y="81" text-anchor="middle" font-size="12" font-weight="700" fill="#7b1fa2">T1 MOC3063</text>
+          <text x="278" y="114" text-anchor="end" font-size="10" fill="#64748b">1</text>
+          <text x="278" y="174" text-anchor="end" font-size="10" fill="#64748b">2</text>
+          <text x="402" y="114" text-anchor="start" font-size="10" fill="#64748b">6</text>
+          <text x="402" y="174" text-anchor="start" font-size="10" fill="#64748b">4</text>
+          <line x1="284" y1="118" x2="306" y2="118" stroke="#334155" stroke-width="1.6"/>
+          <line x1="284" y1="178" x2="306" y2="178" stroke="#334155" stroke-width="1.6"/>
+          <line x1="306" y1="118" x2="306" y2="178" stroke="#334155" stroke-width="1.6"/>
+          <polygon id="irLed" points="298,138 314,138 306,154" fill="#e9d5ff" stroke="#7b1fa2" stroke-width="1.6"/>
+          <line x1="298" y1="154" x2="314" y2="154" stroke="#7b1fa2" stroke-width="2"/>
+          <g id="irRays" opacity="0.25">
+            <line x1="319" y1="142" x2="335" y2="142" stroke="#9333ea" stroke-width="2" marker-end="url(#arrOrange)"/>
+            <line x1="319" y1="152" x2="335" y2="152" stroke="#9333ea" stroke-width="2" marker-end="url(#arrOrange)"/>
+          </g>
+          <rect id="zcBox" x="336" y="133" width="24" height="26" rx="3" fill="#fff" stroke="#7b1fa2" stroke-width="1.6"/>
+          <text x="348" y="150" text-anchor="middle" font-size="10.5" font-weight="700" fill="#7b1fa2">ZC</text>
+          <line x1="372" y1="118" x2="396" y2="118" stroke="#334155" stroke-width="1.6"/>
+          <line x1="372" y1="178" x2="396" y2="178" stroke="#334155" stroke-width="1.6"/>
+          <line x1="372" y1="118" x2="372" y2="178" stroke="#334155" stroke-width="1.6"/>
+          <line x1="360" y1="146" x2="370" y2="146" stroke="#7b1fa2" stroke-width="1.5"/>
+          <polygon id="triacSym" points="365,134 379,134 372,158" fill="#fff" stroke="#334155" stroke-width="1.5"/>
+          <text x="340" y="218" text-anchor="middle" font-size="10" fill="#64748b">Pin 3,5 = NC</text>
+
+          <rect id="r12Box" x="454" y="67" width="56" height="18" rx="3" fill="#e2e8f0" stroke="#334155" stroke-width="1.6"/>
+          <text x="482" y="61" text-anchor="middle" font-size="11" font-weight="700" fill="#1e293b">R12 200Ω 2W</text>
+          <g>
+            <rect id="r15Hot" x="408" y="162" width="72" height="32" rx="8" fill="#ef4444" opacity="0" filter="url(#glowRed)"/>
+            <rect id="r15Box" x="414" y="169" width="60" height="18" rx="3" fill="#e2e8f0" stroke="#334155" stroke-width="1.8"/>
+            <text x="444" y="162" text-anchor="middle" font-size="11" font-weight="700" fill="#1e293b">R15 100Ω 2W</text>
+            <text id="r15Warn" x="444" y="201" text-anchor="middle" font-size="10.5" font-weight="700" fill="#dc2626" opacity="0">过载烧焦!</text>
+          </g>
+          <rect x="500" y="251" width="56" height="18" rx="3" fill="#e2e8f0" stroke="#334155" stroke-width="1.6"/>
+          <text x="528" y="282" text-anchor="middle" font-size="11" font-weight="700" fill="#1e293b">R14 200Ω 2W</text>
+
+          <g>
+            <polygon id="d7Poly" points="582,88 582,106 562,97" fill="#fff" stroke="#334155" stroke-width="1.8"/>
+            <line x1="562" y1="88" x2="562" y2="106" stroke="#334155" stroke-width="2.4"/>
+            <text x="572" y="84" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1e293b">D7 1N4007</text>
+          </g>
+          <g>
+            <polygon id="d6Poly" points="582,209 582,227 562,218" fill="#fff" stroke="#334155" stroke-width="1.8"/>
+            <line x1="562" y1="209" x2="562" y2="227" stroke="#334155" stroke-width="2.4"/>
+            <text x="572" y="241" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1e293b">D6 1N4007</text>
+          </g>
+
+          <g>
+            <circle cx="640" cy="76"  r="4.5" fill="#fff" stroke="#00695c" stroke-width="2"/><text x="640" y="66" text-anchor="middle" font-size="10.5" font-weight="700" fill="#00695c">K1</text>
+            <circle cx="640" cy="118" r="4.5" fill="#fff" stroke="#00695c" stroke-width="2"/><text x="640" y="109" text-anchor="middle" font-size="10.5" font-weight="700" fill="#00695c">G1</text>
+            <circle cx="640" cy="178" r="4.5" fill="#fff" stroke="#00695c" stroke-width="2"/><text x="640" y="169" text-anchor="middle" font-size="10.5" font-weight="700" fill="#00695c">G2</text>
+            <circle cx="640" cy="260" r="4.5" fill="#fff" stroke="#00695c" stroke-width="2"/><text x="640" y="279" text-anchor="middle" font-size="10.5" font-weight="700" fill="#00695c">K2</text>
+          </g>
+
+          <g>
+            <circle id="scr1Glow" cx="726" cy="148" r="22" fill="#f97316" opacity="0" filter="url(#glowOrange)"/>
+            <polygon points="712,162 740,162 726,134" fill="#ffedd5" stroke="#e65100" stroke-width="2"/>
+            <line x1="712" y1="134" x2="740" y2="134" stroke="#e65100" stroke-width="2.6"/>
+            <text x="746" y="152" font-size="12" font-weight="700" fill="#e65100">SCR1</text>
+            <g id="scr1OpenX" opacity="0">
+              <line x1="708" y1="128" x2="744" y2="168" stroke="#dc2626" stroke-width="4"/>
+              <line x1="744" y1="128" x2="708" y2="168" stroke="#dc2626" stroke-width="4"/>
+              <text x="726" y="182" text-anchor="middle" font-size="11" font-weight="700" fill="#dc2626">开路/脱焊!</text>
+            </g>
+          </g>
+
+          <g>
+            <circle id="scr2Glow" cx="816" cy="182" r="22" fill="#ef4444" opacity="0" filter="url(#glowRed)"/>
+            <polygon points="802,168 830,168 816,196" fill="#fee2e2" stroke="#c62828" stroke-width="2"/>
+            <line x1="802" y1="196" x2="830" y2="196" stroke="#c62828" stroke-width="2.6"/>
+            <text x="836" y="186" font-size="12" font-weight="700" fill="#c62828">SCR2</text>
+          </g>
+
+          <rect id="heaterBox" x="896" y="134" width="62" height="36" rx="6" fill="#f1f5f9" stroke="#00695c" stroke-width="2"/>
+          <text id="heaterTxt" x="927" y="156" text-anchor="middle" font-size="12" font-weight="700" fill="#00695c">加热炉丝</text>
+          <line x1="928" y1="170" x2="928" y2="180" stroke="#00695c" stroke-width="2.4"/>
+          <rect x="896" y="180" width="62" height="36" rx="6" fill="#fff" stroke="#00695c" stroke-width="2"/>
+          <text x="927" y="196" text-anchor="middle" font-size="10.5" font-weight="700" fill="#00695c">变压器次级</text>
+          <text id="acPolTxt" x="927" y="210" text-anchor="middle" font-size="10" fill="#475569">AC 50~86V</text>
+
+          <!-- Oscilloscope -->
+          <rect x="14" y="356" width="952" height="122" rx="10" fill="#0f172a"/>
+          <text x="28" y="376" font-size="12" font-weight="700" fill="#e2e8f0">实时波形示波器：交流电源电压 V_AC（虚线） / 炉丝负载电流 I_Load（实线） / 过零窗口 ZC</text>
+          <line x1="30" y1="426" x2="950" y2="426" stroke="#334155" stroke-width="1" stroke-dasharray="4 4"/>
+          <rect x="30"  y="386" width="26" height="80" fill="#a855f7" opacity="0.18"/>
+          <rect x="247" y="386" width="26" height="80" fill="#a855f7" opacity="0.18"/>
+          <rect x="477" y="386" width="26" height="80" fill="#a855f7" opacity="0.18"/>
+          <rect x="707" y="386" width="26" height="80" fill="#a855f7" opacity="0.18"/>
+          <path d="M 30 426 Q 145 346 260 426 T 490 426 T 720 426 T 950 426" stroke="#64748b" stroke-width="2" stroke-dasharray="5 4" fill="none"/>
+          <path id="wavePos" d="M 30 426 Q 145 346 260 426 M 490 426 Q 605 346 720 426" stroke="#f97316" stroke-width="3.6" fill="none" opacity="0"/>
+          <path id="waveNeg" d="M 260 426 Q 375 506 490 426 M 720 426 Q 835 506 950 426" stroke="#ef4444" stroke-width="3.6" fill="none" opacity="0"/>
+          <path id="waveOff" d="M 30 426 L 950 426" stroke="#22c55e" stroke-width="2.2" fill="none" opacity="0.7"/>
+          <line id="waveCursor" x1="145" y1="384" x2="145" y2="468" stroke="#38bdf8" stroke-width="2" opacity="0"/>
+          <text id="waveStatus" x="944" y="376" text-anchor="end" font-size="11.5" font-weight="700" fill="#38bdf8">状态：待机截止</text>
+        </svg>
       </div>
-      <div class="kv" style="margin-top:10px"><b>测量点与档位：</b><span id="mPt"></span></div>
-      <div class="kv"><b>正常判据：</b><span id="mPass" style="color:var(--green);font-weight:600"></span></div>
-      <div class="kv"><b>异常判据：</b><span id="mFail" style="color:var(--red);font-weight:600"></span></div>
+
+      <div class="legend">
+        <span><i class="sw" style="background:var(--blue)"></i>① +12V 公共供电</span>
+        <span><i class="sw" style="background:var(--green)"></i>② 弱电触发回路 (9.0 mA)</span>
+        <span><i class="sw" style="background:var(--purple)"></i>③ MOC3063 过零隔离</span>
+        <span><i class="sw" style="background:var(--orange)"></i>④ 正半周触发 (SCR1)</span>
+        <span><i class="sw" style="background:var(--red)"></i>⑤ 负半周触发 (SCR2) / 过载故障</span>
+        <span><i class="sw" style="background:var(--teal)"></i>⑥ 强电主加热回路</span>
+      </div>
+
+      <div class="controls">
+        <div class="btn-group">
+          <button class="ctrl" onclick="prevStep()">◀ 上一步</button>
+          <button class="ctrl primary" id="playBtn" onclick="togglePlay()">▶ 自动播放</button>
+          <button class="ctrl" onclick="nextStep()">下一步 ▶</button>
+        </div>
+        <div class="step-badge" id="stepCounter">实战篇 第 1 / 6 步</div>
+      </div>
+    </div>
+
+    <div class="info-grid">
+      <div class="panel">
+        <h2><span class="pill" id="stepPill">STEP 1</span><span id="stepTitle"></span></h2>
+        <div class="kv"><b>核心动作：</b><span id="stepAction"></span></div>
+        <div class="kv"><b>物理原理：</b><span id="stepWhy"></span></div>
+        <div class="kv"><b>可见现象：</b><span id="stepExpect"></span></div>
+        <div id="warnSlot"></div>
+        <div class="src-box" id="stepSrc"></div>
+      </div>
+      <div class="panel">
+        <h2>关键节点实时读数与万用表判据</h2>
+        <div class="meter-row">
+          <div class="meter"><div class="lbl">弱电 I_LED / I_MOC</div><div class="val" id="m1" style="color:#4ade80">0 mA</div></div>
+          <div class="meter"><div class="lbl">R15 (100Ω) 功耗</div><div class="val" id="m2" style="color:#fbbf24">0 W</div></div>
+          <div class="meter"><div class="lbl">K1–K2 端电压</div><div class="val" id="m3" style="color:#38bdf8">AC 全压</div></div>
+        </div>
+        <div class="kv" style="margin-top:10px"><b>测量点与档位：</b><span id="mPt"></span></div>
+        <div class="kv"><b>正常判据：</b><span id="mPass" style="color:var(--green);font-weight:600"></span></div>
+        <div class="kv"><b>异常判据：</b><span id="mFail" style="color:var(--red);font-weight:600"></span></div>
+      </div>
     </div>
   </div>
 </div>
 
 <script>
+const el = id => document.getElementById(id);
+
+function switchMode(m){
+  stopPlay();
+  el("secA").classList.toggle("active", m === "A");
+  el("secB").classList.toggle("active", m === "B");
+  el("modeBtnA").classList.toggle("active", m === "A");
+  el("modeBtnB").classList.toggle("active", m === "B");
+}
+
+/* ==================== MODULE A: SCR FUNDAMENTALS ==================== */
+const SCR_LESSONS = [
+  {
+    tab: "A1. SCR 内部构造",
+    pill: "构造原理",
+    color: "#1565c0",
+    title: "SCR（可控硅/晶闸管）内部长什么样？为什么能「以小控大」？",
+    b1: "<b>四层 PNPN 结构（3 个电极）：</b>由 P1-N1-P2-N2 四层半导体交替叠成，引出阳极 <b>A</b>、阴极 <b>K</b> 和门极 <b>G</b>。虽然阳极 A 接正、阴极 K 接负时外侧的 J1 和 J3 结正偏，但中间的 <b>J2 结处于反偏</b>，就像一道死死关着的单向闸门，把大电流挡在外面。",
+    b2: "<b>双三极管正反馈模型：</b>把四层 PNPN 拆开看，本质上是一只 PNP 三极管（Q1）和一只 NPN 三极管（Q2）首尾互相咬合。只要往 G 极（Q2 基极）送入几十毫安的小电流，Q2 导通拉动 Q1，Q1 又把更大的电流反喂给 Q2，瞬间形成<b>雪崩式正反馈</b>，让 A–K 间彻底导通，流过几十甚至上百安培的大电流！",
+    tip: "💡 一句话记住：普通二极管是「有正向电压就导通」；SCR 是「有正向电压还不行，必须门极 G 点一下火才导通」。",
+    m1: "<b>在触发板 V2.1 上：</b>每个温区插头 J2~J6 都有 4 根线（K1、G1、G2、K2），分别接外部两只反并联 SCR 的门极和阴极（外部铜排已把 A1 与 K2 短接、A2 与 K1 短接）。",
+    m2: "<b>离线检测技巧：</b>用万用表电阻档测 SCR 的 G–K，本质是在测内部 J3 这个 PN 结，正常为十几到数十欧；测 A–K 正反向都应该是无穷大（OL），若阻值接近 0Ω 说明 SCR 已击穿短路。",
+    src: "依据：电力电子器件晶闸管（SCR）基本物理结构；《SHARE2008 操作说明书》p.28–29（可控硅开路/击穿排故）。"
+  },
+  {
+    tab: "A2. 如何被控制工作",
+    pill: "触发与关断",
+    color: "#e65100",
+    title: "SCR 如何开通、自锁，又如何关断？（点击上方 4 个阶段按钮体验）",
+    b1: "<b>开通条件（缺一不可）：</b>① 阳极电压高于阴极（V_A > V_K）；② 门极 G 相对阴极 K 注入正向触发电流（一般几十 mA，脉冲宽度只需几微秒）。",
+    b2: "<b>最关键特性——自锁（擎住）与过零关断：</b>SCR 一旦导通，即使把门极 G 信号彻底撤掉，它依然死死导通！门极<b>绝对无法关断</b> SCR；要让它关断，只能等交流电在半周期结束时自然降到 0（低于维持电流 I_H），SCR 就会自动复位关断。",
+    tip: "💡 这也解释了为什么触发板 V2.1 的 R15(100Ω 2W) 平时不烫：SCR 导通后 A–K 压降瞬间从 80V 跌到 ~1V，触发电流自动消失；只有当 SCR 坏了（开路点不着）时，80V 一直压在 R15 上才会把它烧焦！",
+    m1: "<b>为什么触发板要加 200Ω 电阻（R12/R14 等）：</b>并联在 G–K 之间，在阶段①（正向阻断）时把门极稳稳拉到阴极电位，防止电网尖峰干扰把 SCR 误触发导通。",
+    m2: "<b>为什么触发板要加 1N4007（D6/D7 等）：</b>SCR 门极耐反向电压很低（通常仅 5~10V），1N4007 反并联在 G–K 间，既把门极反压死死钳位在 -0.7V，又为另一半周提供触发回路电流。",
+    src: "依据：SCR 擎住与自然换流特性；触发板 V2.1 实物电路测绘（R12/R14=200Ω，R15=100Ω，D6/D7=1N4007）。"
+  },
+  {
+    tab: "A3. 如何控制加热功率",
+    pill: "调功加热",
+    color: "#00695c",
+    title: "SCR 如何精确控制扩散炉温度？（拖动上方占空比滑块试试！）",
+    b1: "<b>反并联实现交流全波：</b>单只 SCR 只能过半个波（直流脉动会让降压变压器饱和烧毁）。所以把 SCR1 和 SCR2 反向并联：正半周 SCR1 导通，负半周 SCR2 导通，拼出完整的交流正弦波。",
+    b2: "<b>过零周波调功（Time-Proportioning）：</b>本触发板使用<b>过零型光耦 MOC3063</b>。控温板根据热电偶测温做 PID 运算，决定在固定时间窗口（例如 10 个交流周期 = 0.2 秒）里导通几个完整周期：需要升温时 80%~100% 周期导通，恒温保温时可能只需 20%~40% 周期导通，平均加热功率 P_avg = P_max × 占空比！",
+    tip: "💡 扩散炉炉丝热惯性很大，整波通断完全不会引起温度波动，而且每次都在 0V 附近通断，彻底消除了「移相切波」带来的高频电磁干扰（EMI），保证 R 型/K 型热电偶微伏级测温信号不被干扰。",
+    m1: "<b>现场观察技巧：</b>在控制柜看触发板上的 5 颗红灯（D1~D5）：升温时红灯几乎常亮（占空比高）；恒温时红灯有节奏地闪烁（占空比中等）；降温或待机时红灯熄灭（占空比 0%）。",
+    m2: "<b>与真空炉 SSR 的关系：</b>《真空炉电路图.pdf》p.2 里的固态继电器 SSR，本质上就是把「过零光耦触发电路 + 反并联可控硅」封进同一个黑盒子里；扩散炉功率大、需独立散热，所以拆分成「触发板 V2.1 + 外部大功率反并联 SCR 模块」。",
+    src: "依据：《真空炉电路图.pdf》p.1/p.2（变压器次级→功率开关→炉丝）；触发板 V2.1（MOC3063 过零光耦）。"
+  }
+];
+
+let scrCur = 0;
+function buildScrTabs(){
+  const box = el("scrTabs");
+  box.innerHTML = "";
+  SCR_LESSONS.forEach((l, i) => {
+    const b = document.createElement("button");
+    b.className = "tab";
+    b.textContent = l.tab;
+    b.onclick = () => goScr(i);
+    box.appendChild(b);
+  });
+}
+
+function goScr(i){
+  scrCur = (i + SCR_LESSONS.length) % SCR_LESSONS.length;
+  document.querySelectorAll("#scrTabs .tab").forEach((b, idx) => b.classList.toggle("active", idx === scrCur));
+  [0,1,2].forEach(idx => el("scrView"+idx).style.display = idx === scrCur ? "block" : "none");
+  const l = SCR_LESSONS[scrCur];
+  el("scrCounter").textContent = `基础篇 第 ${scrCur+1} / ${SCR_LESSONS.length} 节`;
+  el("scrPill").textContent = l.pill;
+  el("scrPill").style.background = l.color;
+  el("scrTitle").textContent = l.title;
+  el("scrBody1").innerHTML = l.b1;
+  el("scrBody2").innerHTML = l.b2;
+  el("scrTip").textContent = l.tip;
+  el("scrMap1").innerHTML = l.m1;
+  el("scrMap2").innerHTML = l.m2;
+  el("scrSrc").textContent = l.src;
+}
+
+const SCR_STATES = [
+  {
+    title: "阶段 ①：正向阻断（阳极虽有电压，但门极未触发，主回路断开）",
+    ac: "上(+) 下(-)", main: 0, gate: 0, glow: 0,
+    poly: "#e2e8f0", tag: "SCR：关断 (阻断)", tagCol: "#64748b",
+    gFill: "#e2e8f0", gTxt: "门极 G：0 mA (无触发)",
+    hFill: "#f1f5f9", hI: "I = 0 A",
+    note: "此时内部 J2 结反偏阻断，A–K 承受全部电源电压，主电流为 0，炉丝不发热。"
+  },
+  {
+    title: "阶段 ②：门极触发（G 极注入几十 mA 脉冲，双三极管雪崩正反馈瞬间开通！）",
+    ac: "上(+) 下(-)", main: 0.95, gate: 0.95, glow: 0.95,
+    poly: "#fb923c", tag: "SCR：触发导通!", tagCol: "#e65100",
+    gFill: "#fed7aa", gTxt: "门极 G：+50 mA 脉冲!",
+    hFill: "#ffedd5", hI: "I = 80 A (大电流!)",
+    note: "门极只需极小电流点火，A→K 立即导通流过大电流，A–K 压降跌至约 1V，炉丝开始发热！"
+  },
+  {
+    title: "阶段 ③：自锁擎住（撤掉门极 G 信号，SCR 依然保持完全导通！）",
+    ac: "上(+) 下(-)", main: 0.95, gate: 0, glow: 0.9,
+    poly: "#f97316", tag: "SCR：自锁导通 (G=0)", tagCol: "#c2410c",
+    gFill: "#e2e8f0", gTxt: "门极 G：已撤掉 (0 mA)",
+    hFill: "#fed7aa", hI: "I = 80 A (照常加热!)",
+    note: "重点！撤掉门极信号后 SCR 不会关断——正反馈靠主电流自我维持，门极关不掉它！"
+  },
+  {
+    title: "阶段 ④：交流过零自然关断（半周结束电压降为 0 并反向，SCR 自动复位关闭）",
+    ac: "过零 0V / 反向", main: 0, gate: 0, glow: 0,
+    poly: "#e2e8f0", tag: "SCR：过零自动关断", tagCol: "#00695c",
+    gFill: "#e2e8f0", gTxt: "门极 G：0 mA",
+    hFill: "#f1f5f9", hI: "I = 0 A (复位)",
+    note: "交流电每 10ms 过零一次，主电流低于维持电流 I_H 时 SCR 自动关断，等待下一半周指令。"
+  }
+];
+
+function setScrState(k){
+  [0,1,2,3].forEach(i => el("ctrlSt"+i).classList.toggle("active-sub", i === k));
+  const s = SCR_STATES[k];
+  el("stTitleSvg").textContent = s.title;
+  el("stAcLbl").textContent = s.ac;
+  el("stMainFlow").setAttribute("opacity", s.main);
+  el("stGateFlow").setAttribute("opacity", s.gate);
+  el("stScrGlow").setAttribute("opacity", s.glow);
+  el("stScrPoly").setAttribute("fill", s.poly);
+  el("stScrTag").textContent = s.tag;
+  el("stScrTag").setAttribute("fill", s.tagCol);
+  el("stGateBtn").setAttribute("fill", s.gFill);
+  el("stGateTxt").textContent = s.gTxt;
+  el("stHeater").setAttribute("fill", s.hFill);
+  el("stHeaterI").textContent = s.hI;
+  el("stNoteSvg").textContent = s.note;
+}
+
+function renderDuty(pct){
+  el("dutyVal").textContent = pct + "%";
+  const onCycles = Math.round(pct / 10);
+  el("dutySummarySvg").textContent = `10 个完整周期中导通 ${onCycles} 个 → 平均加热功率 ${pct}%`;
+  el("furnPct").textContent = `${pct}% 功率`;
+  el("furnGlow").setAttribute("opacity", (0.08 + pct * 0.0088).toFixed(2));
+  el("furnDesc").textContent = pct === 0 ? "完全关断（降温/待机）" : pct <= 30 ? "小功率精细恒温" : pct <= 70 ? "中等功率保温/缓升" : "大功率快速升温";
+
+  const cg = el("dutyCtrlG"), wg = el("dutyWaveG");
+  cg.innerHTML = ""; wg.innerHTML = "";
+  const ns = "http://www.w3.org/2000/svg";
+  const startX = 28, cw = 70; // 10 cycles * 70 = 700px
+  for(let i = 0; i < 10; i++){
+    const isOn = i < onCycles;
+    const x0 = startX + i * cw;
+    // Control pulse bar
+    const r = document.createElementNS(ns, "rect");
+    r.setAttribute("x", x0 + 2);
+    r.setAttribute("y", isOn ? 78 : 104);
+    r.setAttribute("width", cw - 4);
+    r.setAttribute("height", isOn ? 28 : 4);
+    r.setAttribute("rx", 3);
+    r.setAttribute("fill", isOn ? "#22c55e" : "#334155");
+    cg.appendChild(r);
+
+    // Positive half-cycle (SCR1)
+    const p1 = document.createElementNS(ns, "path");
+    p1.setAttribute("d", `M ${x0} 204 Q ${x0 + cw*0.25} 154 ${x0 + cw*0.5} 204`);
+    p1.setAttribute("fill", "none");
+    p1.setAttribute("stroke", isOn ? "#f97316" : "#475569");
+    p1.setAttribute("stroke-width", isOn ? "3.2" : "1.5");
+    if(!isOn) p1.setAttribute("stroke-dasharray", "3 3");
+    wg.appendChild(p1);
+
+    // Negative half-cycle (SCR2)
+    const p2 = document.createElementNS(ns, "path");
+    p2.setAttribute("d", `M ${x0 + cw*0.5} 204 Q ${x0 + cw*0.75} 254 ${x0 + cw} 204`);
+    p2.setAttribute("fill", "none");
+    p2.setAttribute("stroke", isOn ? "#ef4444" : "#475569");
+    p2.setAttribute("stroke-width", isOn ? "3.2" : "1.5");
+    if(!isOn) p2.setAttribute("stroke-dasharray", "3 3");
+    wg.appendChild(p2);
+  }
+}
+
+/* ==================== MODULE B: TRIGGER BOARD V2.1 ==================== */
 const STEPS = [
   {
-    tab: "1. 待机截止",
-    pill: "状态 A · 待机",
-    color: "#475569",
+    tab: "1. 待机截止", pill: "状态 A · 待机", color: "#475569",
     title: "不加热待机：控温板截止，SCR 稳定关断",
     action: "下位机控温板 DA15 输出高阻/截止（J1-5 未拉低），弱电控制回路无电流。",
     why: "D2 与 MOC3063 内部红外 LED 无电流 → 光敏双向晶闸管（Pin 4–6）阻断。外部 SCR1/SCR2 门极分别通过 R12(200Ω)、R14(200Ω) 下拉至各自阴极 K1/K2，抑制电网 dv/dt 干扰引起的误导通。",
     expect: "触发板红色指示灯 D2 熄灭；炉丝无电流（0 A）；K1–K2 两端呈现完整变压器次级交流电压。",
-    warn: "",
-    src: "依据：实物测绘触发板 V2.1；《SHARE2008 操作说明书》p.28（1.2 炉体不能升温：先看触发板指示灯）。",
+    warn: "", src: "依据：实物测绘触发板 V2.1；《SHARE2008 操作说明书》p.28（1.2 炉体不能升温：先看触发板指示灯）。",
     m1: "0 / 0 mA", m2: "0 W", m3: "AC 50~86V",
     mPt: "万用表直流电压档测 J1-6(+12V) 对 J1-5 压差",
     mPass: "不加热时压差 ≈ 0V，指示灯 D2 熄灭",
@@ -377,15 +752,12 @@ const STEPS = [
     }
   },
   {
-    tab: "2. 弱电触发 (①②)",
-    pill: "① ② 弱电侧",
-    color: "#2e7d32",
+    tab: "2. 弱电触发 (①②)", pill: "① ② 弱电侧", color: "#2e7d32",
     title: "控温板拉低 J1-5：9.0 mA 驱动红灯与光耦",
     action: "下位机 PID 输出加热脉冲，拉低控温板 DA15 对应引脚 → 经 RVV 6×0.3mm² 电缆拉低触发板 J1-5。",
     why: "电流从 +12V(J1-6) → D2(红灯 Vf≈1.8V) → [T1 Pin1-2(Vf≈1.2V) ∥ R9(1kΩ)] → R2(1kΩ) → J1-5(GND)。总电流约 (12-1.8-1.2)/1kΩ = 9.0 mA，其中 R9 分流 1.2 mA 抗漏电干扰，MOC3063 获得 7.8 mA（大于 5 mA 触发阈值，余量 1.56 倍）。",
     expect: "红色指示灯 D2 点亮；T1 内部红外发光管发射红外光。",
-    warn: "",
-    src: "依据：《下位机底板.pdf》p.1、《温度-SCR 触发.pdf》p.1（Pin 6=+12V 棕线，Pin 1/9/2=口/中/尾）；典型压降估算。",
+    warn: "", src: "依据：《下位机底板.pdf》p.1、《温度-SCR 触发.pdf》p.1（Pin 6=+12V 棕线，Pin 1/9/2=口/中/尾）；典型压降估算。",
     m1: "9.0 / 7.8 mA", m2: "0 W (待过零)", m3: "AC 50~86V",
     mPt: "直流电压档测 R2(1kΩ) 两端压降，或测 J1-6 对 J1-5",
     mPass: "J1-6 对 J1-5 ≈ +12V，R2 压降 ≈ 9.0V，D2 亮",
@@ -405,15 +777,12 @@ const STEPS = [
     }
   },
   {
-    tab: "3. 过零检测 (③)",
-    pill: "③ 过零隔离",
-    color: "#7b1fa2",
+    tab: "3. 过零检测 (③)", pill: "③ 过零隔离", color: "#7b1fa2",
     title: "MOC3063 过零检测器（ZC）：零电压附近开通",
     action: "T1 (MOC3063) 内部红外 LED 导通后，过零检测器 ZC 实时监测 Pin 4–6 间交流电压。",
-    why: "只有当主回路交流电压过零（±20 V 抑制窗口内）时，ZC 才允许内部光敏双向晶闸管导通。这样每次都在电压接近 0 V 时合闸，彻底避免冷态炉丝浪涌电流，并消除对 R/K 型热电偶测温的高频电磁干扰（EMI）。",
+    why: "只有当主回路交流电压过零（±20 V 抑制窗口内）时，ZC 才允许内部光敏双向晶闸管导通。这样每次都在电压接近 0 V 时合闸，彻底避免冷态炉丝浪涌电流，并消除对热电偶测温的高频电磁干扰（EMI）。",
     expect: "MOC3063 在波形图紫色阴影过零窗口内触发导通，实现强弱电 5000 Vrms 光电隔离。",
-    warn: "",
-    src: "依据：实物芯片丝印 MOC3063（Fairchild/onsemi 600V 5mA 过零型光耦双向晶闸管驱动器）。",
+    warn: "", src: "依据：实物芯片丝印 MOC3063（Fairchild/onsemi 600V 5mA 过零型光耦双向晶闸管驱动器）。",
     m1: "9.0 / 7.8 mA", m2: "微秒脉冲", m3: "≈ 0V (过零)",
     mPt: "断电后二极管档测 MOC3063 Pin 1–2 正向压降，电阻档测 Pin 4–6",
     mPass: "Pin 1–2 正向 ≈ 1.1~1.2V；未触发时 Pin 4–6 阻值无穷大",
@@ -436,15 +805,12 @@ const STEPS = [
     }
   },
   {
-    tab: "4. 正半周触发 SCR1 (④)",
-    pill: "④ 正半周",
-    color: "#e65100",
+    tab: "4. 正半周触发 SCR1 (④)", pill: "④ 正半周", color: "#e65100",
     title: "交流正半周（K2=A1 为正）：D6 换向，触发 SCR1 导通",
     action: "交流正半周开始，K2 (=A1) 电位高于 K1 (=A2)，SCR1 处于正向偏置。",
     why: "触发电流沿橙色路径流动：K2 → D6(1N4007 正向导通，同时把 SCR2 门阴反压钳位在 -0.7V 保护门极) → R15(100Ω 2W 限流) → MOC3063(Pin 4→6) → G1 → SCR1 门阴结 → K1。SCR1 立即擎住导通，K2–K1 压降骤降至 ~1V，触发电流自动截止，大电流经 SCR1 给炉丝加热。",
     expect: "SCR1 导通发光，炉丝进入正半周加热；R15 仅流过微秒级触发脉冲，几乎不发热。",
-    warn: "",
-    src: "依据：实物 PCB 走线测绘（D6/D7 银环阴极朝 G2/G1、阳极朝 K2/K1）；《真空炉电路图.pdf》p.2 主回路拓扑参考。",
+    warn: "", src: "依据：实物 PCB 走线测绘（D6/D7 银环阴极朝 G2/G1、阳极朝 K2/K1）；《真空炉电路图.pdf》p.2 主回路拓扑参考。",
     m1: "9.0 / 7.8 mA", m2: "< 0.05 W", m3: "≈ 1.0 V (导通)",
     mPt: "交流电流钳表卡炉丝主线；断电测 D6(1N4007) 正反向压降",
     mPass: "D6 阳(K2)→阴(G2) 正向 ≈ 0.55V，反向 OL；正半周主回路有加热电流",
@@ -474,15 +840,12 @@ const STEPS = [
     }
   },
   {
-    tab: "5. 负半周触发 SCR2 (⑤)",
-    pill: "⑤ 负半周",
-    color: "#c62828",
+    tab: "5. 负半周触发 SCR2 (⑤)", pill: "⑤ 负半周", color: "#c62828",
     title: "交流负半周（K1=A2 为正）：D7 换向，触发 SCR2 导通",
     action: "交流进入负半周，K1 (=A2) 电位高于 K2 (=A1)，SCR1 过零自然关断，SCR2 正向偏置。",
     why: "触发电流沿红色路径对称流动：K1 → D7(1N4007 正向导通，同时把 SCR1 门阴反压钳位在 -0.7V) → MOC3063(Pin 6→4) → R15(100Ω 2W 限流) → G2 → SCR2 门阴结 → K2。SCR2 导通后 K1–K2 压降同样跌至 ~1V，两只反并联 SCR 交替导通，实现完整交流全波调功加热。",
     expect: "SCR2 导通发光，正负半周合成完整正弦波加载到炉丝上，控温平稳无直流偏置。",
-    warn: "",
-    src: "依据：实物 PCB 走线测绘；《真空炉电路图.pdf》p.1/p.2（降压变压器次级 → 功率开关 → 加热炉丝）。",
+    warn: "", src: "依据：实物 PCB 走线测绘；《真空炉电路图.pdf》p.1/p.2（降压变压器次级 → 功率开关 → 加热炉丝）。",
     m1: "9.0 / 7.8 mA", m2: "< 0.05 W", m3: "≈ 1.0 V (导通)",
     mPt: "断电测 D7(1N4007) 正反向压降；通电观察正负半周电流对称性",
     mPass: "D7 阳(K1)→阴(G1) 正向 ≈ 0.55V，反向 OL；正负半周对称全波导通",
@@ -513,10 +876,7 @@ const STEPS = [
     }
   },
   {
-    tab: "6. 实物烧焦故障重现",
-    pill: "故障机理",
-    color: "#c62828",
-    isFault: true,
+    tab: "6. 实物烧焦故障重现", pill: "故障机理", color: "#c62828", isFault: true,
     title: "现场烧蚀机理：SCR 开路/门极脱焊 → R25/R22 烧焦与铜箔烧断",
     action: "模拟实物「炉口 R24/R25 烧焦」「口中 T4/R22 更换及 J5 G2/K2 背面飞线」的典型失效过程。",
     why: "当外部某只 SCR 开路失效或 G/K 门极引线松脱时，MOC3063 导通后 SCR 无法擎住，K1–K2 电压无法塌陷！变压器次级全压（如 50~86 Vrms）持续加在 R15(100Ω 2W) + MOC3063 + R12(200Ω 2W) 串联支路上——单单 80 Vrms 即可产生超 10~20 W 持续功耗，几秒内烧黑 100Ω/200Ω 电阻、击穿 MOC3063 并烧断 J5 附近铜箔。",
@@ -552,9 +912,7 @@ const STEPS = [
   }
 ];
 
-const el = id => document.getElementById(id);
 let cur = 0, timer = null;
-
 function resetVisuals(){
   ["animLowMain","animLowShunt","animPosTrig","animNegTrig","animLoadPos","animLoadNeg","animFault",
    "ledGlow","scr1Glow","scr2Glow","scr1OpenX","r15Hot","r15Warn","wavePos","waveNeg","waveOff","waveCursor"
@@ -577,8 +935,7 @@ function resetVisuals(){
 }
 
 function buildTabs(){
-  const box = el("tabs");
-  box.innerHTML = "";
+  const box = el("tabs"); box.innerHTML = "";
   STEPS.forEach((s, i) => {
     const b = document.createElement("button");
     b.className = "tab" + (s.isFault ? " fault" : "");
@@ -591,8 +948,8 @@ function buildTabs(){
 function go(i){
   cur = (i + STEPS.length) % STEPS.length;
   const s = STEPS[cur];
-  document.querySelectorAll(".tab").forEach((b, idx) => b.classList.toggle("active", idx === cur));
-  el("stepCounter").textContent = `第 ${cur+1} / ${STEPS.length} 步`;
+  document.querySelectorAll("#tabs .tab").forEach((b, idx) => b.classList.toggle("active", idx === cur));
+  el("stepCounter").textContent = `实战篇 第 ${cur+1} / ${STEPS.length} 步`;
   el("stepPill").textContent = s.pill;
   el("stepPill").style.background = s.color;
   el("stepTitle").textContent = s.title;
@@ -601,12 +958,8 @@ function go(i){
   el("stepExpect").textContent = s.expect;
   el("stepSrc").textContent = s.src;
   el("warnSlot").innerHTML = s.warn ? `<div class="warn-box">⚠ ${s.warn}</div>` : "";
-  el("m1").textContent = s.m1;
-  el("m2").textContent = s.m2;
-  el("m3").textContent = s.m3;
-  el("mPt").textContent = s.mPt;
-  el("mPass").textContent = s.mPass;
-  el("mFail").textContent = s.mFail;
+  el("m1").textContent = s.m1; el("m2").textContent = s.m2; el("m3").textContent = s.m3;
+  el("mPt").textContent = s.mPt; el("mPass").textContent = s.mPass; el("mFail").textContent = s.mFail;
   el("waveStatus").textContent = s.waveText;
   s.apply();
 }
@@ -622,6 +975,10 @@ function togglePlay(){
   timer = setInterval(() => go(cur + 1), 3600);
 }
 
+buildScrTabs();
+goScr(0);
+setScrState(0);
+renderDuty(60);
 buildTabs();
 go(0);
 </script>
