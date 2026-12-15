@@ -102,99 +102,152 @@ button.ctrl:hover{filter:brightness(.96)}
     <div class="tabs" id="scrTabs"></div>
 
     <div class="stage-card">
-      <!-- Sub-view A1: Structure (PNPN + Two-Transistor Equivalent + Symbol) -->
+      <!-- Sub-view A1: Structure (PNPN + Standard BJT Two-Transistor Positive Feedback + Symbol) -->
       <div id="scrView0" class="svg-wrap">
-        <svg class="diagram" viewBox="0 0 980 410" xmlns="http://www.w3.org/2000/svg">
-          <rect x="12" y="12" width="308" height="386" rx="10" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.4"/>
-          <text x="166" y="34" text-anchor="middle" font-size="13.5" font-weight="700" fill="#0f172a">1. 物理构造：四层 PNPN 半导体</text>
-          <!-- Anode lead -->
-          <line x1="166" y1="54" x2="166" y2="90" stroke="#c62828" stroke-width="3.5"/>
-          <circle cx="166" cy="54" r="5" fill="#fff" stroke="#c62828" stroke-width="2.5"/>
-          <text x="180" y="59" font-size="12.5" font-weight="700" fill="#c62828">阳极 A (Anode)</text>
-          <!-- P1 N1 P2 N2 layers -->
-          <rect x="96" y="90"  width="140" height="58" fill="#fecaca" stroke="#991b1b" stroke-width="1.8"/>
-          <text x="166" y="124" text-anchor="middle" font-size="18" font-weight="800" fill="#991b1b">P1</text>
-          <rect x="96" y="148" width="140" height="58" fill="#bfdbfe" stroke="#1e40af" stroke-width="1.8"/>
-          <text x="166" y="182" text-anchor="middle" font-size="18" font-weight="800" fill="#1e40af">N1</text>
-          <rect x="96" y="206" width="140" height="58" fill="#fecaca" stroke="#991b1b" stroke-width="1.8"/>
-          <text x="166" y="240" text-anchor="middle" font-size="18" font-weight="800" fill="#991b1b">P2</text>
-          <rect x="96" y="264" width="140" height="58" fill="#bfdbfe" stroke="#1e40af" stroke-width="1.8"/>
-          <text x="166" y="298" text-anchor="middle" font-size="18" font-weight="800" fill="#1e40af">N2</text>
-          <!-- Junction labels J1 J2 J3 -->
-          <text x="86" y="152" text-anchor="end" font-size="11.5" font-weight="700" fill="#2e7d32">J1 (正偏)</text>
-          <line x1="96" y1="206" x2="236" y2="206" stroke="#dc2626" stroke-width="3.5" stroke-dasharray="6 3"/>
-          <text x="86" y="210" text-anchor="end" font-size="11.5" font-weight="700" fill="#dc2626">J2 (反偏阻断!)</text>
-          <text x="86" y="268" text-anchor="end" font-size="11.5" font-weight="700" fill="#2e7d32">J3 (正偏)</text>
-          <!-- Gate lead -->
-          <line x1="236" y1="235" x2="294" y2="235" stroke="#e65100" stroke-width="3.5"/>
-          <circle cx="294" cy="235" r="5" fill="#fff" stroke="#e65100" stroke-width="2.5"/>
-          <text x="272" y="224" text-anchor="middle" font-size="12" font-weight="700" fill="#e65100">门极 G</text>
-          <text x="272" y="253" text-anchor="middle" font-size="10.5" fill="#c2410c">(控制极)</text>
-          <!-- Cathode lead -->
-          <line x1="166" y1="322" x2="166" y2="358" stroke="#1565c0" stroke-width="3.5"/>
-          <circle cx="166" cy="358" r="5" fill="#fff" stroke="#1565c0" stroke-width="2.5"/>
-          <text x="180" y="363" font-size="12.5" font-weight="700" fill="#1565c0">阴极 K (Cathode)</text>
-          <text x="166" y="386" text-anchor="middle" font-size="11" fill="#475569">平时 J2 结像一扇关着的单向闸门，挡住 A→K 大电流</text>
+        <div class="btn-group" style="margin-bottom:8px">
+          <span style="font-size:12.5px;font-weight:700;color:#92400e">点击分步看懂「双三极管正反馈自锁」过程：</span>
+          <button class="ctrl active-sub" id="fbBtn0" onclick="setFbStep(0)">① 初始双管截止</button>
+          <button class="ctrl" id="fbBtn1" onclick="setFbStep(1)">② 门极 G 点火 Q2</button>
+          <button class="ctrl" id="fbBtn2" onclick="setFbStep(2)">③ Q2 拉动 Q1 导通</button>
+          <button class="ctrl" id="fbBtn3" onclick="setFbStep(3)">④ Q1 反喂 Q2 雪崩正反馈</button>
+          <button class="ctrl" id="fbBtn4" onclick="setFbStep(4)">⑤ 撤掉 G 极依然死锁!</button>
+        </div>
+        <svg class="diagram" viewBox="0 0 980 432" xmlns="http://www.w3.org/2000/svg">
+          <!-- Left: PNPN 4-layer structure -->
+          <rect x="10" y="10" width="246" height="412" rx="10" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.4"/>
+          <text x="133" y="32" text-anchor="middle" font-size="13" font-weight="700" fill="#0f172a">1. 四层 PNPN 物理构造</text>
+          <line x1="133" y1="52" x2="133" y2="86" stroke="#c62828" stroke-width="3.2"/>
+          <circle cx="133" cy="52" r="4.5" fill="#fff" stroke="#c62828" stroke-width="2.4"/>
+          <text x="145" y="57" font-size="12" font-weight="700" fill="#c62828">阳极 A</text>
 
-          <!-- Center: Two-Transistor Equivalent -->
-          <rect x="336" y="12" width="320" height="386" rx="10" fill="#fffbeb" stroke="#fcd34d" stroke-width="1.4"/>
-          <text x="496" y="34" text-anchor="middle" font-size="13.5" font-weight="700" fill="#92400e">2. 核心等效：双三极管正反馈自锁</text>
-          <!-- Top A rail -->
-          <line x1="496" y1="54" x2="496" y2="92" stroke="#c62828" stroke-width="3"/>
-          <circle cx="496" cy="54" r="5" fill="#fff" stroke="#c62828" stroke-width="2.5"/>
-          <text x="510" y="59" font-size="12" font-weight="700" fill="#c62828">阳极 A</text>
-          <!-- Q1 PNP -->
-          <circle cx="468" cy="140" r="32" fill="#fee2e2" stroke="#b91c1c" stroke-width="2"/>
-          <text x="468" y="136" text-anchor="middle" font-size="13" font-weight="800" fill="#991b1b">Q1</text>
-          <text x="468" y="152" text-anchor="middle" font-size="10.5" fill="#991b1b">PNP (P1-N1-P2)</text>
-          <!-- Q2 NPN -->
-          <circle cx="524" cy="260" r="32" fill="#dbeafe" stroke="#1d4ed8" stroke-width="2"/>
-          <text x="524" y="256" text-anchor="middle" font-size="13" font-weight="800" fill="#1e3a8a">Q2</text>
-          <text x="524" y="272" text-anchor="middle" font-size="10.5" fill="#1e3a8a">NPN (N1-P2-N2)</text>
-          <!-- Interconnections -->
-          <path d="M 496 92 L 468 92 L 468 108" stroke="#c62828" stroke-width="2.5" fill="none"/>
-          <!-- Q1 collector -> Q2 base -->
-          <path d="M 468 172 L 468 260 L 492 260" stroke="#e65100" stroke-width="2.8" fill="none"/>
-          <path d="M 468 172 L 468 260 L 492 260" stroke="#f97316" stroke-width="4" fill="none" class="flow-fwd"/>
-          <text x="458" y="220" text-anchor="end" font-size="11" font-weight="700" fill="#c2410c">Q1 喂给 Q2</text>
-          <!-- Q2 collector -> Q1 base -->
-          <path d="M 524 228 L 524 140 L 500 140" stroke="#7b1fa2" stroke-width="2.8" fill="none"/>
-          <path d="M 524 228 L 524 140 L 500 140" stroke="#a855f7" stroke-width="4" fill="none" class="flow-fwd"/>
-          <text x="534" y="188" text-anchor="start" font-size="11" font-weight="700" fill="#7b1fa2">Q2 拉动 Q1</text>
-          <!-- Gate into Q2 base -->
-          <line x1="378" y1="260" x2="468" y2="260" stroke="#e65100" stroke-width="3"/>
-          <circle cx="378" cy="260" r="5" fill="#fff" stroke="#e65100" stroke-width="2.5"/>
-          <text x="378" y="248" text-anchor="middle" font-size="12" font-weight="700" fill="#e65100">门极 G</text>
-          <text x="415" y="278" text-anchor="middle" font-size="10.5" fill="#c2410c">一小股电流点火</text>
-          <!-- Q2 emitter -> K -->
-          <line x1="524" y1="292" x2="524" y2="358" stroke="#1565c0" stroke-width="3"/>
-          <circle cx="524" cy="358" r="5" fill="#fff" stroke="#1565c0" stroke-width="2.5"/>
-          <text x="538" y="363" font-size="12" font-weight="700" fill="#1565c0">阴极 K</text>
-          <text x="496" y="386" text-anchor="middle" font-size="11" fill="#92400e">互相喂大电流 → 雪崩正反馈 → 撤掉 G 极也自锁导通！</text>
+          <rect x="76" y="86"  width="114" height="54" fill="#fecaca" stroke="#991b1b" stroke-width="1.6"/>
+          <text x="133" y="118" text-anchor="middle" font-size="17" font-weight="800" fill="#991b1b">P1</text>
+          <rect x="76" y="140" width="114" height="54" fill="#bfdbfe" stroke="#1e40af" stroke-width="1.6"/>
+          <text x="133" y="172" text-anchor="middle" font-size="17" font-weight="800" fill="#1e40af">N1</text>
+          <rect x="76" y="194" width="114" height="54" fill="#fecaca" stroke="#991b1b" stroke-width="1.6"/>
+          <text x="133" y="226" text-anchor="middle" font-size="17" font-weight="800" fill="#991b1b">P2</text>
+          <rect x="76" y="248" width="114" height="54" fill="#bfdbfe" stroke="#1e40af" stroke-width="1.6"/>
+          <text x="133" y="280" text-anchor="middle" font-size="17" font-weight="800" fill="#1e40af">N2</text>
+
+          <text x="70" y="144" text-anchor="end" font-size="11" font-weight="700" fill="#2e7d32">J1 正偏</text>
+          <line id="pnpnJ2" x1="76" y1="194" x2="190" y2="194" stroke="#dc2626" stroke-width="3.4" stroke-dasharray="5 3"/>
+          <text id="pnpnJ2Txt" x="70" y="198" text-anchor="end" font-size="11" font-weight="700" fill="#dc2626">J2 阻断</text>
+          <text x="70" y="252" text-anchor="end" font-size="11" font-weight="700" fill="#2e7d32">J3 正偏</text>
+
+          <line x1="190" y1="221" x2="236" y2="221" stroke="#e65100" stroke-width="3"/>
+          <circle cx="236" cy="221" r="4.5" fill="#fff" stroke="#e65100" stroke-width="2.4"/>
+          <text x="218" y="211" text-anchor="middle" font-size="11.5" font-weight="700" fill="#e65100">门极 G</text>
+
+          <line x1="133" y1="302" x2="133" y2="338" stroke="#1565c0" stroke-width="3.2"/>
+          <circle cx="133" cy="338" r="4.5" fill="#fff" stroke="#1565c0" stroke-width="2.4"/>
+          <text x="145" y="343" font-size="12" font-weight="700" fill="#1565c0">阴极 K</text>
+
+          <!-- Dotted split note -->
+          <rect x="22" y="358" width="222" height="52" rx="6" fill="#fff" stroke="#cbd5e1"/>
+          <text x="133" y="378" text-anchor="middle" font-size="11" font-weight="700" fill="#334155">把中间 N1-P2 斜向拆成两半：</text>
+          <text x="133" y="396" text-anchor="middle" font-size="11" fill="#475569">P1-N1-P2 = Q1(PNP)  |  N1-P2-N2 = Q2(NPN)</text>
+
+          <!-- Center: STANDARD BJT Two-Transistor Positive Feedback Equivalent -->
+          <rect x="268" y="10" width="448" height="412" rx="10" fill="#fffbeb" stroke="#f59e0b" stroke-width="1.5"/>
+          <text x="492" y="32" text-anchor="middle" font-size="13.5" font-weight="700" fill="#92400e">2. 通用电气符号等效：Q1(PNP) + Q2(NPN) 正反馈自锁</text>
+
+          <!-- Anode A top rail -->
+          <circle cx="492" cy="54" r="5" fill="#fff" stroke="#c62828" stroke-width="2.5"/>
+          <text x="506" y="59" font-size="12.5" font-weight="700" fill="#c62828">阳极 A (+)</text>
+          <path d="M 492 59 L 492 78 L 414 78 L 414 114" stroke="#334155" stroke-width="2.6" fill="none"/>
+
+          <!-- Q1 (PNP) Standard BJT Symbol centered around (432, 146):
+               Base vertical bar at x=454 (right side), E1 top-left (414,114 -> 454,132) with INWARD arrow pointing toward Base!
+               C1 bottom-left (454,160 -> 414,178) -->
+          <circle id="q1Glow" cx="436" cy="146" r="36" fill="#f97316" opacity="0" filter="url(#glowOrange)"/>
+          <circle cx="436" cy="146" r="30" fill="#fff" stroke="#b91c1c" stroke-width="2"/>
+          <!-- Base bar B1 -->
+          <line x1="452" y1="126" x2="452" y2="166" stroke="#0f172a" stroke-width="3.2"/>
+          <!-- Emitter E1 (top-left to base) with INWARD arrow for PNP -->
+          <line x1="414" y1="114" x2="452" y2="134" stroke="#0f172a" stroke-width="2.4"/>
+          <polygon points="444,130 431,128 436,119" fill="#b91c1c"/>
+          <!-- Collector C1 (base to bottom-left) -->
+          <line x1="452" y1="158" x2="414" y2="178" stroke="#0f172a" stroke-width="2.4"/>
+          <text x="394" y="138" text-anchor="end" font-size="13" font-weight="800" fill="#991b1b">Q1</text>
+          <text x="394" y="153" text-anchor="end" font-size="10.5" font-weight="700" fill="#b91c1c">(PNP)</text>
+          <text x="406" y="112" text-anchor="end" font-size="10.5" font-weight="700" fill="#c62828">E1</text>
+          <text x="469" y="141" text-anchor="start" font-size="10.5" font-weight="700" fill="#7b1fa2">B1</text>
+          <text x="406" y="187" text-anchor="end" font-size="10.5" font-weight="700" fill="#e65100">C1</text>
+
+          <!-- Q2 (NPN) Standard BJT Symbol centered around (548, 254):
+               Base vertical bar at x=532 (left side), C2 top-right (532,242 -> 570,222),
+               E2 bottom-right (532,266 -> 570,286) with OUTWARD arrow pointing away from Base! -->
+          <circle id="q2Glow" cx="548" cy="254" r="36" fill="#3b82f6" opacity="0" filter="url(#glowOrange)"/>
+          <circle cx="548" cy="254" r="30" fill="#fff" stroke="#1d4ed8" stroke-width="2"/>
+          <!-- Base bar B2 -->
+          <line x1="532" y1="234" x2="532" y2="274" stroke="#0f172a" stroke-width="3.2"/>
+          <!-- Collector C2 (top-right) -->
+          <line x1="532" y1="242" x2="570" y2="222" stroke="#0f172a" stroke-width="2.4"/>
+          <!-- Emitter E2 (bottom-right) with OUTWARD arrow for NPN -->
+          <line x1="532" y1="266" x2="570" y2="286" stroke="#0f172a" stroke-width="2.4"/>
+          <polygon points="565,283 552,282 557,273" fill="#1d4ed8"/>
+          <text x="588" y="250" text-anchor="start" font-size="13" font-weight="800" fill="#1e3a8a">Q2</text>
+          <text x="588" y="265" text-anchor="start" font-size="10.5" font-weight="700" fill="#1d4ed8">(NPN)</text>
+          <text x="578" y="220" text-anchor="start" font-size="10.5" font-weight="700" fill="#7b1fa2">C2</text>
+          <text x="515" y="248" text-anchor="end" font-size="10.5" font-weight="700" fill="#e65100">B2</text>
+          <text x="578" y="294" text-anchor="start" font-size="10.5" font-weight="700" fill="#1565c0">E2</text>
+
+          <!-- Static Cross-Coupling Wires -->
+          <!-- Wire 1: B1 (452,146) -> right to x=570 -> down to C2 (570,222) -->
+          <path d="M 452 146 L 570 146 L 570 222" stroke="#334155" stroke-width="2.4" fill="none"/>
+          <!-- Wire 2: C1 (414,178) -> down to y=254 -> right to B2 (532,254) -->
+          <path d="M 414 178 L 414 254 L 532 254" stroke="#334155" stroke-width="2.4" fill="none"/>
+          <circle cx="414" cy="254" r="4" fill="#334155"/>
+          <!-- Gate G wire into node (414,254) -->
+          <path d="M 304 254 L 414 254" stroke="#e65100" stroke-width="2.6" fill="none"/>
+          <circle cx="304" cy="254" r="5" fill="#fff" stroke="#e65100" stroke-width="2.5"/>
+          <text x="304" y="241" text-anchor="middle" font-size="12" font-weight="700" fill="#e65100">门极 G</text>
+          <text id="fbGateLbl" x="348" y="272" text-anchor="middle" font-size="10.5" font-weight="700" fill="#64748b">I_G = 0 mA</text>
+          <!-- Cathode K bottom rail from E2 (570,286) -> down to 316 -> left to 492 -> down to 338 -->
+          <path d="M 570 286 L 570 316 L 492 316 L 492 338" stroke="#334155" stroke-width="2.6" fill="none"/>
+          <circle cx="492" cy="338" r="5" fill="#fff" stroke="#1565c0" stroke-width="2.5"/>
+          <text x="506" y="343" font-size="12.5" font-weight="700" fill="#1565c0">阴极 K (-)</text>
+
+          <!-- Animated Feedback Current Overlays -->
+          <!-- Gate trigger flow (Orange): G -> B2 -> E2 -> K -->
+          <path id="fbFlowGate" d="M 304 254 L 532 254 L 570 286 L 570 316 L 492 316 L 492 338" stroke="#f97316" stroke-width="5" fill="none" opacity="0" class="flow-fwd"/>
+          <!-- Q2 collector pulling Q1 base (Purple): A -> E1 -> B1 -> C2 -> E2 -> K -->
+          <path id="fbFlowQ2" d="M 492 59 L 492 78 L 414 78 L 414 114 L 452 134 L 452 146 L 570 146 L 570 222 L 532 242 L 570 286 L 570 316 L 492 316 L 492 338" stroke="#9333ea" stroke-width="5" fill="none" opacity="0" class="flow-fwd"/>
+          <!-- Q1 collector feeding Q2 base (Red): A -> E1 -> C1 -> B2 -> E2 -> K -->
+          <path id="fbFlowQ1" d="M 492 59 L 492 78 L 414 78 L 414 114 L 452 134 L 452 158 L 414 178 L 414 254 L 532 254 L 570 286 L 570 316 L 492 316 L 492 338" stroke="#dc2626" stroke-width="5.5" fill="none" opacity="0" class="flow-fwd"/>
+
+          <!-- Dynamic callout tags on the wires -->
+          <text id="fbTagQ2" x="580" y="176" font-size="11" font-weight="700" fill="#7b1fa2" opacity="0.35">I_C2 = I_B1 (拉动 Q1)</text>
+          <text id="fbTagQ1" x="404" y="218" text-anchor="end" font-size="11" font-weight="700" fill="#dc2626" opacity="0.35">I_C1 → B2 (反喂 Q2)</text>
+
+          <!-- Bottom live explanation box inside center panel -->
+          <rect x="282" y="356" width="420" height="54" rx="8" fill="#fff" stroke="#f59e0b" stroke-width="1.3"/>
+          <text id="fbBoxL1" x="492" y="377" text-anchor="middle" font-size="12" font-weight="700" fill="#92400e">① 初始截止：I_G = 0 → Q2 无基极电流截止 → Q1 也截止</text>
+          <text id="fbBoxL2" x="492" y="397" text-anchor="middle" font-size="11.2" fill="#475569">两管互相锁死在关断态，阳极 A 到阴极 K 电流为 0。</text>
 
           <!-- Right: Circuit Symbol & Analogy -->
-          <rect x="672" y="12" width="296" height="386" rx="10" fill="#f0fdf4" stroke="#86efac" stroke-width="1.4"/>
-          <text x="820" y="34" text-anchor="middle" font-size="13.5" font-weight="700" fill="#166534">3. 电路符号 &amp; 形象比喻</text>
-          <!-- Symbol -->
-          <line x1="820" y1="74" x2="820" y2="224" stroke="#0f172a" stroke-width="3"/>
-          <polygon points="790,122 850,122 820,174" fill="#fed7aa" stroke="#e65100" stroke-width="2.8"/>
-          <line x1="790" y1="174" x2="850" y2="174" stroke="#e65100" stroke-width="3.6"/>
-          <path d="M 834 174 L 866 206 L 892 206" stroke="#e65100" stroke-width="2.8" fill="none"/>
-          <circle cx="820" cy="74"  r="5" fill="#fff" stroke="#c62828" stroke-width="2.5"/>
-          <circle cx="820" cy="224" r="5" fill="#fff" stroke="#1565c0" stroke-width="2.5"/>
-          <circle cx="892" cy="206" r="5" fill="#fff" stroke="#e65100" stroke-width="2.5"/>
-          <text x="836" y="79"  font-size="13" font-weight="700" fill="#c62828">A (阳极)</text>
-          <text x="836" y="229" font-size="13" font-weight="700" fill="#1565c0">K (阴极)</text>
-          <text x="898" y="210" font-size="13" font-weight="700" fill="#e65100">G (门极)</text>
+          <rect x="728" y="10" width="242" height="412" rx="10" fill="#f0fdf4" stroke="#86efac" stroke-width="1.4"/>
+          <text x="849" y="32" text-anchor="middle" font-size="13" font-weight="700" fill="#166534">3. 化简为 SCR 符号</text>
+          <line x1="842" y1="68" x2="842" y2="212" stroke="#0f172a" stroke-width="3"/>
+          <polygon id="fbSymPoly" points="814,114 870,114 842,164" fill="#e2e8f0" stroke="#e65100" stroke-width="2.6"/>
+          <line x1="814" y1="164" x2="870" y2="164" stroke="#e65100" stroke-width="3.4"/>
+          <path d="M 855 164 L 884 194 L 912 194" stroke="#e65100" stroke-width="2.6" fill="none"/>
+          <circle cx="842" cy="68"  r="4.5" fill="#fff" stroke="#c62828" stroke-width="2.4"/>
+          <circle cx="842" cy="212" r="4.5" fill="#fff" stroke="#1565c0" stroke-width="2.4"/>
+          <circle cx="912" cy="194" r="4.5" fill="#fff" stroke="#e65100" stroke-width="2.4"/>
+          <text x="854" y="73"  font-size="12.5" font-weight="700" fill="#c62828">A (阳极)</text>
+          <text x="854" y="217" font-size="12.5" font-weight="700" fill="#1565c0">K (阴极)</text>
+          <text x="920" y="198" font-size="12.5" font-weight="700" fill="#e65100">G</text>
 
-          <!-- Analogy Box -->
-          <rect x="688" y="252" width="264" height="128" rx="8" fill="#fff" stroke="#bbf7d0" stroke-width="1.4"/>
-          <text x="820" y="274" text-anchor="middle" font-size="12.5" font-weight="700" fill="#166534">一句话记住 SCR 可控硅</text>
-          <text x="700" y="298" font-size="11.8" fill="#1e293b">• 像一只「带门闩的单向电子水阀」：</text>
-          <text x="700" y="318" font-size="11.8" fill="#1e293b">• 单向：只允许大电流从 A → K 流过；</text>
-          <text x="700" y="338" font-size="11.8" fill="#1e293b">• 触发：G 给几微秒小电流，门闩啪地锁开；</text>
-          <text x="700" y="358" font-size="11.8" fill="#1e293b">• 关断：G 关不掉它！必须等交流电过零</text>
-          <text x="710" y="373" font-size="11.8" fill="#1e293b">断流，水阀才会自动弹回关闭。</text>
+          <rect x="740" y="236" width="218" height="172" rx="8" fill="#fff" stroke="#bbf7d0" stroke-width="1.4"/>
+          <text x="849" y="258" text-anchor="middle" font-size="12" font-weight="700" fill="#166534">为什么叫「正反馈自锁」？</text>
+          <text x="750" y="280" font-size="11.2" fill="#1e293b">1. Q1 的输出(C1)喂给 Q2 输入(B2)</text>
+          <text x="750" y="299" font-size="11.2" fill="#1e293b">2. Q2 的输出(C2)反过来拉 Q1(B1)</text>
+          <text x="750" y="318" font-size="11.2" fill="#1e293b">3. 放大倍数 β1×β2 ≥ 1，</text>
+          <text x="758" y="334" font-size="11.2" fill="#1e293b">循环放大瞬间双双饱和！</text>
+          <text x="750" y="355" font-size="11.2" font-weight="700" fill="#c62828">4. 撤掉 G 后靠互相喂电锁住，</text>
+          <text x="758" y="372" font-size="11.2" font-weight="700" fill="#c62828">只能等交流电过零断流才会</text>
+          <text x="758" y="389" font-size="11.2" font-weight="700" fill="#c62828">打破闭环、恢复截止！</text>
         </svg>
       </div>
 
@@ -975,8 +1028,62 @@ function togglePlay(){
   timer = setInterval(() => go(cur + 1), 3600);
 }
 
+
+const FB_STEPS = [
+  {
+    gateLbl: "I_G = 0 mA", flowG: 0, flowQ2: 0, flowQ1: 0, q1G: 0, q2G: 0,
+    tagQ2: 0.3, tagQ1: 0.3, j2Col: "#dc2626", j2Txt: "J2 阻断", symFill: "#e2e8f0",
+    l1: "① 初始截止：I_G = 0 → Q2 无基极电流截止 → Q1 也无基极电流截止",
+    l2: "两只三极管互相锁死在关断态，阳极 A 到阴极 K 电流为 0。"
+  },
+  {
+    gateLbl: "I_G = 10 mA 点火!", flowG: 0.95, flowQ2: 0, flowQ1: 0, q1G: 0, q2G: 0.85,
+    tagQ2: 0.4, tagQ1: 0.3, j2Col: "#f59e0b", j2Txt: "J2 准备", symFill: "#fed7aa",
+    l1: "② 门极点火：一小股电流 I_G(10 mA) 流入 Q2(NPN) 基极 B2 → Q2 开始导通！",
+    l2: "Q2 的 B2–E2 结正偏，把输入小电流放大 β2 倍准备从集电极 C2 抽出。"
+  },
+  {
+    gateLbl: "I_G = 10 mA", flowG: 0.75, flowQ2: 0.95, flowQ1: 0, q1G: 0.85, q2G: 0.85,
+    tagQ2: 1.0, tagQ1: 0.4, j2Col: "#f97316", j2Txt: "J2 导通中", symFill: "#fdba74",
+    l1: "③ Q2 拉动 Q1：I_C2 直接连着 Q1(PNP) 基极 B1，从 B1 抽走电流 I_B1 = I_C2",
+    l2: "PNP 管 Q1 只要基极被抽走电流就会导通，并把 I_B1 再放大 β1 倍！"
+  },
+  {
+    gateLbl: "I_G = 10 mA", flowG: 0.6, flowQ2: 0.95, flowQ1: 0.95, q1G: 1.0, q2G: 1.0,
+    tagQ2: 1.0, tagQ1: 1.0, j2Col: "#22c55e", j2Txt: "J2 饱和!", symFill: "#f97316",
+    l1: "④ 雪崩正反馈：Q1 输出 I_C1 = β1·β2·I_G 直接灌回 Q2 基极 B2，越喂越大！",
+    l2: "只要 β1×β2 ≥ 1，几微秒内两管双双冲入深度饱和，A→K 压降跌至 ~1V，流过几十安大电流！"
+  },
+  {
+    gateLbl: "I_G = 0 (已撤掉!)", flowG: 0, flowQ2: 0.95, flowQ1: 0.95, q1G: 1.0, q2G: 1.0,
+    tagQ2: 1.0, tagQ1: 1.0, j2Col: "#22c55e", j2Txt: "自锁导通!", symFill: "#ea580c",
+    l1: "⑤ 撤掉 G 极仍死死自锁：I_G=0，但 Q1 的 I_C1 仍在喂 Q2，Q2 的 I_C2 仍在拉 Q1！",
+    l2: "两管互相提供基极驱动电流构成死循环——门极关不掉它，必须等交流电过零断流才能解锁！"
+  }
+];
+
+function setFbStep(k){
+  [0,1,2,3,4].forEach(i => el("fbBtn"+i).classList.toggle("active-sub", i === k));
+  const s = FB_STEPS[k];
+  el("fbGateLbl").textContent = s.gateLbl;
+  el("fbFlowGate").setAttribute("opacity", s.flowG);
+  el("fbFlowQ2").setAttribute("opacity", s.flowQ2);
+  el("fbFlowQ1").setAttribute("opacity", s.flowQ1);
+  el("q1Glow").setAttribute("opacity", s.q1G);
+  el("q2Glow").setAttribute("opacity", s.q2G);
+  el("fbTagQ2").setAttribute("opacity", s.tagQ2);
+  el("fbTagQ1").setAttribute("opacity", s.tagQ1);
+  el("pnpnJ2").setAttribute("stroke", s.j2Col);
+  el("pnpnJ2Txt").setAttribute("fill", s.j2Col);
+  el("pnpnJ2Txt").textContent = s.j2Txt;
+  el("fbSymPoly").setAttribute("fill", s.symFill);
+  el("fbBoxL1").textContent = s.l1;
+  el("fbBoxL2").textContent = s.l2;
+}
+
 buildScrTabs();
 goScr(0);
+setFbStep(0);
 setScrState(0);
 renderDuty(60);
 buildTabs();
